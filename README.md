@@ -2,17 +2,17 @@
 
 Uniwersalne środowisko symulacyjne ROS 2 dla niezależnych aplikacji robotycznych i testów integracyjnych. Wersja 0.1.0 w rozwoju, bez wydania.
 
-Pierwszy scenariusz: mobilny robot różnicowy, IMU, odometria, TF2. Model pochodzi z walidowanego scenariusza [ROS Monitor](https://github.com/MatPomGit/app-ros-monitor/pull/3); osobna aplikacja przejmuje jego utrzymanie po potwierdzeniu migracji. Nie wymaga fizycznego robota ani lib-ros.
+Pierwszy scenariusz: mobilny robot różnicowy, IMU, odometria, TF2. Model pochodzi z walidowanego scenariusza [ROS Monitor](https://github.com/MatPomGit/app-ros-monitor/pull/3); model jest teraz utrzymywany wyłącznie w ROS Sim. Nie wymaga fizycznego robota ani lib-ros.
 
 ## Uruchomienie w kontenerze (zalecane)
 
 Wymagany jest tylko działający Docker lub Podman i Python 3 do launchera. Przy pierwszym uruchomieniu aplikacja buduje lokalny obraz z ROS 2 Jazzy, Gazebo Harmonic, mostem i zależnościami; kolejne wykorzystują cache. Nie instaluje pakietów na hoście.
 
 ```bash
-python3 scripts/sim_container.py run --duration 120 --motion
+python3 scripts/sim_container.py run --duration 120 --scenario arc
 ```
 
-Można jawnie wybrać `--engine docker` lub `--engine podman` przed `run`. Kontener działa bez GUI, w odrębnej sieci wewnętrznej bez portów hosta. Zewnętrzni konsumenci wymagają jawnej konfiguracji wspólnego izolowanego środowiska; sam host nie zobaczy topiców kontenera.
+Można jawnie wybrać `--engine docker` lub `--engine podman` przed `run`. Kontener działa bez GUI, w odrębnej sieci wewnętrznej bez portów hosta. Scenariusze: stationary, straight, arc, outage. Przykład awarii: `python3 scripts/sim_container.py run --duration 35 --scenario outage --outage-seconds 5`. Zegar `/clock` umożliwia użycie czasu symulacji. Zewnętrzni konsumenci wymagają jawnej konfiguracji wspólnego izolowanego środowiska; sam host nie zobaczy topiców kontenera.
 
 ## Uruchomienie natywne (opcjonalne)
 

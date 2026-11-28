@@ -3,7 +3,9 @@
 | Środowisko | Stan |
 | --- | --- |
 | Ubuntu 24.04 / Jazzy / Harmonic headless | [PASS historyczny](https://github.com/MatPomGit/app-ros-sim/actions/runs/46163528853), SHA 293c794fc70150198146d32b938c155e676df38a |
-| Nowy Dockerfile i launcher | CI pending |
+| Dockerfile i launcher | [PASS historyczny](https://github.com/MatPomGit/app-ros-sim/actions/runs/46164014506), SHA 1fe49abfb70288b9df21ece37d4cc13035165b5b |
+| Integracja ROS Monitor | [PASS historyczny](https://github.com/MatPomGit/app-ros-monitor/actions/runs/46164075391), SHA 690f89df6d49e4452bb3e4ca806ec69218fe2820 |
+| Zegar i scenariusze awarii | NOT_RUN dla nowej rewizji |
 | Podman / Fedora | NOT_RUN |
 | Gazebo GUI | NOT_RUN |
 | Fizyczne roboty | NOT_APPLICABLE dla symulatora |

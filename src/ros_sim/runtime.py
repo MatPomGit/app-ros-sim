@@ -15,10 +15,13 @@ WORLD = Path(__file__).parent / "worlds" / "monitor_lab.sdf"
 ODOM = "/monitor_sim/odom"
 IMU = "/monitor_sim/imu"
 TF = "/tf"
+CLOCK = "/clock"
+SCENARIOS = ("stationary", "straight", "arc", "outage")
 BRIDGE_ARGS = [
     ODOM + "@nav_msgs/msg/Odometry[gz.msgs.Odometry",
     IMU + "@sensor_msgs/msg/Imu[gz.msgs.IMU",
     TF + "@tf2_msgs/msg/TFMessage[gz.msgs.Pose_V",
+    CLOCK + "@rosgraph_msgs/msg/Clock[gz.msgs.Clock",
 ]
 
 
@@ -26,7 +29,8 @@ def describe():
     return {"schema_version": 1, "scenario": "mobile-lab",
             "ros_distro": "jazzy", "gazebo": "harmonic",
             "topics": {ODOM: "nav_msgs/msg/Odometry", IMU: "sensor_msgs/msg/Imu",
-                       TF: "tf2_msgs/msg/TFMessage"},
+                       TF: "tf2_msgs/msg/TFMessage", CLOCK: "rosgraph_msgs/msg/Clock"},
+            "scenarios": list(SCENARIOS),
             "frames": {"target": "monitor_odom", "source": "monitor_base"},
             "synthetic": True, "bridge_direction": "GZ_TO_ROS"}
 
@@ -100,20 +104,25 @@ class Simulator:
             self._stop(self.sim)
             self.sim = None
 
-    def check(self):
-        for name, proc in (("Gazebo", self.sim), ("bridge", self.bridge)):
+    def check(self, bridge_required=True):
+        processes = [("Gazebo", self.sim)]
+        if bridge_required:
+            processes.append(("bridge", self.bridge))
+        for name, proc in processes:
             if proc is None or proc.poll() is not None:
                 raise RuntimeError(f"{name} stopped")
 
-    def move(self, speed=0.2):
+    def move(self, speed=0.2, angular=0.0):
         """Synthetic velocity only, explicitly restricted to isolated test runtime."""
         if self.env.get("ROS_SIM_ISOLATED") != "1":
             raise RuntimeError("Motion scenario requires an isolated simulation environment")
         if not math.isfinite(speed) or not -0.5 <= speed <= 0.5:
             raise ValueError("Synthetic speed out of range")
+        if not math.isfinite(angular) or not -1.0 <= angular <= 1.0:
+            raise ValueError("Synthetic angular speed out of range")
         self.check()
         subprocess.run(["gz", "topic", "-t", "/monitor_sim/cmd_vel", "-m",
-                        "gz.msgs.Twist", "-p", f"linear: {{x: {speed}}}"],
+                        "gz.msgs.Twist", "-p", f"linear: {{x: {speed}}} angular: {{z: {angular}}}"],
                        env=self.env, check=True, timeout=10,
                        stdout=sys.stderr, stderr=sys.stderr)
 
@@ -122,6 +131,58 @@ class Simulator:
 
     def __exit__(self, *exc):
         self.close()
+
+
+def validate_scenario(scenario, duration, outage_seconds=5):
+    if scenario not in SCENARIOS or not 1 <= duration <= 3600:
+        raise ValueError("Invalid scenario or duration")
+    if not 1 <= outage_seconds <= 60:
+        raise ValueError("Outage must last 1..60 seconds")
+    if scenario == "outage" and duration < outage_seconds + 20:
+        raise ValueError("Outage scenario requires at least outage duration + 20 seconds")
+    if scenario in ("straight", "arc") and duration < 5:
+        raise ValueError("Motion scenario requires at least 5 seconds")
+
+
+def run_scenario(sim, scenario, duration, outage_seconds=5, should_stop=lambda: False,
+                 clock=monotonic, delay=sleep):
+    """Use wall time for control even if the simulation clock is unavailable."""
+    validate_scenario(scenario, duration, outage_seconds)
+    if scenario != "stationary" and sim.env.get("ROS_SIM_ISOLATED") != "1":
+        raise RuntimeError("Motion or fault requires an isolated simulation environment")
+    started = clock()
+    next_command = started + 3
+    outage_at = started + 8
+    restart_at = None
+    recovered = False
+    events = []
+
+    def event(kind):
+        item = {"event": kind, "elapsed_wall_s": round(clock() - started, 3)}
+        events.append(item)
+        print(json.dumps(item), flush=True)
+
+    while not should_stop() and clock() - started < duration:
+        now = clock()
+        sim.check(bridge_required=restart_at is None)
+        if scenario == "outage" and not recovered:
+            if restart_at is None and now >= outage_at:
+                sim.stop_bridge()
+                event("bridge_stopped")
+                restart_at = clock() + outage_seconds
+            elif restart_at is not None and now >= restart_at:
+                sim.start_bridge()
+                event("bridge_restarted")
+                restart_at = None
+                recovered = True
+        if scenario in ("straight", "arc", "outage") and restart_at is None and now >= next_command:
+            sim.move(0.2, 0.35 if scenario == "arc" else 0.0)
+            next_command = clock() + 1
+        delay(0.1)
+    if scenario == "outage" and not recovered and not should_stop():
+        raise RuntimeError("Outage did not complete before deadline")
+    return {"scenario": scenario, "elapsed_wall_s": round(clock() - started, 3),
+            "interrupted": should_stop(), "events": events}
 
 
 def main(argv=None):
@@ -133,15 +194,21 @@ def main(argv=None):
     run.add_argument("--partition", default="ros_sim")
     run.add_argument("--duration", type=int, default=60)
     run.add_argument("--gui", action="store_true")
-    run.add_argument("--motion", action="store_true", help="Isolated synthetic motion only")
+    mode = run.add_mutually_exclusive_group()
+    mode.add_argument("--motion", action="store_true", help="Alias for straight scenario")
+    mode.add_argument("--scenario", choices=SCENARIOS, default="stationary")
+    run.add_argument("--outage-seconds", type=int, default=5)
     args = parser.parse_args(argv)
     if args.command == "describe":
         print(json.dumps(describe(), indent=2))
         return 0
-    if not 1 <= args.duration <= 3600:
-        parser.error("Duration must be between 1 and 3600 seconds")
-    if args.motion and os.environ.get("ROS_SIM_ISOLATED") != "1":
-        parser.error("Motion requires isolated simulation")
+    scenario = "straight" if args.motion else args.scenario
+    try:
+        validate_scenario(scenario, args.duration, args.outage_seconds)
+    except ValueError as exc:
+        parser.error(str(exc))
+    if scenario != "stationary" and os.environ.get("ROS_SIM_ISOLATED") != "1":
+        parser.error("Motion and outage require isolated simulation")
     try:
         # Cooperatively stop on SIGINT/SIGTERM, including during child shutdown.
         stopped = False
@@ -151,14 +218,9 @@ def main(argv=None):
         previous = {sig: signal.signal(sig, request_stop) for sig in (signal.SIGINT, signal.SIGTERM)}
         try:
             with Simulator(args.domain, args.partition, args.gui) as sim:
-                deadline = monotonic() + args.duration
-                next_command = monotonic() + 3
-                while not stopped and monotonic() < deadline:
-                    sim.check()
-                    if args.motion and monotonic() >= next_command:
-                        sim.move()
-                        next_command = monotonic() + 1
-                    sleep(0.1)
+                report = run_scenario(sim, scenario, args.duration, args.outage_seconds,
+                                      should_stop=lambda: stopped)
+                print(json.dumps(report), flush=True)
         finally:
             for sig, handler in previous.items():
                 signal.signal(sig, handler)

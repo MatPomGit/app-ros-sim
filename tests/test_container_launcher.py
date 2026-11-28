@@ -26,6 +26,12 @@ class LauncherTests(unittest.TestCase):
         self.assertNotIn("host", commands[1])
         self.assertEqual(commands[-1], ["docker", "network", "rm", commands[0][-1]])
 
+    def test_scenario_passthrough(self):
+        with patch("sim_container.subprocess.run", return_value=Mock(returncode=0)) as invoke:
+            run_isolated("docker", 35, 87, scenario="outage", outage_seconds=7)
+        command = invoke.call_args_list[1].args[0]
+        self.assertEqual(command[-4:], ["--scenario", "outage", "--outage-seconds", "7"])
+
     def test_cleanup_after_interrupt(self):
         with patch("sim_container.subprocess.run", side_effect=[
                 Mock(returncode=0), KeyboardInterrupt(), Mock(returncode=0), Mock(returncode=0)]) as invoke:

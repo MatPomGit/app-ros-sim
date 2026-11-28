@@ -27,7 +27,7 @@ def build(engine):
     subprocess.run([engine, "build", "--tag", IMAGE, str(ROOT)], check=True)
 
 
-def run_isolated(engine, duration=120, domain=87, motion=False):
+def run_isolated(engine, duration=120, domain=87, motion=False, scenario=None, outage_seconds=5):
     if not 1 <= duration <= 3600 or not 1 <= domain <= 232:
         raise ValueError("Invalid duration or domain")
     name = "ros-sim-" + uuid.uuid4().hex[:12]
@@ -43,6 +43,8 @@ def run_isolated(engine, duration=120, domain=87, motion=False):
                 "--domain", str(domain), "--partition", name.replace("-", "_")]
         if motion:
             args.append("--motion")
+        elif scenario:
+            args.extend(["--scenario", scenario, "--outage-seconds", str(outage_seconds)])
         print(f"Starting {name} (isolated network {network}, ROS domain {domain})", flush=True)
         return subprocess.run(args, check=False).returncode
     finally:
@@ -62,7 +64,10 @@ def main(argv=None):
     run = commands.add_parser("run")
     run.add_argument("--duration", type=int, default=120)
     run.add_argument("--domain", type=int, default=87)
-    run.add_argument("--motion", action="store_true")
+    mode = run.add_mutually_exclusive_group()
+    mode.add_argument("--motion", action="store_true")
+    mode.add_argument("--scenario", choices=("stationary", "straight", "arc", "outage"))
+    run.add_argument("--outage-seconds", type=int, default=5)
     args = parser.parse_args(argv)
     try:
         engine = choose_engine(args.engine)
@@ -70,7 +75,8 @@ def main(argv=None):
             parser.error("Invalid duration or domain")
         build(engine)
         if args.command == "run":
-            return run_isolated(engine, args.duration, args.domain, args.motion)
+            return run_isolated(engine, args.duration, args.domain, args.motion,
+                                args.scenario, args.outage_seconds)
     except KeyboardInterrupt:
         return 130
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:

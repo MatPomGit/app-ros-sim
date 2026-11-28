@@ -7,5 +7,8 @@ CLI: ros-sim describe zwraca JSON schema_version=1 (scenariusz, wersje, topiki, 
 | /monitor_sim/odom | nav_msgs/msg/Odometry |
 | /monitor_sim/imu | sensor_msgs/msg/Imu |
 | /tf | tf2_msgs/msg/TFMessage |
+| /clock | rosgraph_msgs/msg/Clock |
 
 Ramki monitor_odom i monitor_base, współrzędne w SI, timestampy ROS/Gazebo. Nie są danymi fizycznymi. Gazebo Transport ma wewnętrzny topic /monitor_sim/cmd_vel, bez mostu z ROS. Model zachowuje nazwy z pierwszego testu dla kompatybilności. Python Simulator.start/close/start_bridge/stop_bridge/check/move to eksperymentalny interfejs orkiestracji. Schemat events szablonu nie opisuje komunikatów ROS.
+
+Scenariusze stationary (domyślny), straight (alias --motion), arc (0.2 m/s, 0.35 rad/s), outage (zatrzymanie mostu po 8 s, restart po --outage-seconds, zakres 1..60 s). Outage wymaga czasu >= długość awarii + 20 s; ruch minimum 5 s. Sterowanie używa czasu monotonicznego hosta, nie /clock. Podczas awarii Gazebo działa dalej; czas ROS 2 przestaje napływać. To awaria całego mostu, nie pojedynczego sensora ani model utraty pakietów. JSON na stdout raportuje rzeczywiste czasy operacji (nie dowód dostarczenia danych). Ruch i awarie tylko w izolowanym środowisku. Most zegara zgodny z https://github.com/gazebosim/ros_gz/blob/ros2/ros_gz_bridge/README.md.

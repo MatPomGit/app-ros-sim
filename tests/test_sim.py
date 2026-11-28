@@ -6,7 +6,7 @@ from unittest.mock import Mock, patch
 from xml.etree import ElementTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from ros_sim.runtime import Simulator, WORLD, BRIDGE_ARGS, describe
+from ros_sim.runtime import Simulator, WORLD, BRIDGE_ARGS, describe, run_scenario, validate_scenario
 
 
 class SimulationTests(unittest.TestCase):
@@ -17,6 +17,36 @@ class SimulationTests(unittest.TestCase):
         self.assertEqual(describe()["bridge_direction"], "GZ_TO_ROS")
         self.assertTrue(all("[" in arg and "]" not in arg for arg in BRIDGE_ARGS))
         self.assertTrue(all("cmd_vel" not in arg for arg in BRIDGE_ARGS))
+
+    def test_scenario_clock_and_fault(self):
+        sim = Mock()
+        sim.env = {"ROS_SIM_ISOLATED": "1"}
+        now = [0.0]
+        def delay(seconds):
+            now[0] += seconds
+        report = run_scenario(sim, "outage", 30, 5,
+                              clock=lambda: now[0], delay=delay)
+        sim.stop_bridge.assert_called_once()
+        sim.start_bridge.assert_called_once()
+        self.assertEqual([x["event"] for x in report["events"]],
+                         ["bridge_stopped", "bridge_restarted"])
+        self.assertGreaterEqual(report["events"][1]["elapsed_wall_s"] -
+                                report["events"][0]["elapsed_wall_s"], 5)
+        self.assertIn("/clock", describe()["topics"])
+        with self.assertRaises(ValueError):
+            validate_scenario("outage", 10, 5)
+
+    def test_arc_and_isolation(self):
+        sim = Mock()
+        sim.env = {"ROS_SIM_ISOLATED": "1"}
+        now = [0.0]
+        def delay(seconds):
+            now[0] += seconds
+        run_scenario(sim, "arc", 6, clock=lambda: now[0], delay=delay)
+        sim.move.assert_called_with(0.2, 0.35)
+        sim.env = {}
+        with self.assertRaises(RuntimeError):
+            run_scenario(sim, "arc", 6)
 
     def test_isolation_and_validation(self):
         for domain in (0, True, 233):

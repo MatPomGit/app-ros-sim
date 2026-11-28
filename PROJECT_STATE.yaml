@@ -11,8 +11,8 @@ device_validation_status: not_applicable
 pages_status: not_configured
 release_status: not_released
 source_version: 0.1.0
-next_action: verify_container_ci_then_migrate_monitor_consumer
+next_action: verify_clock_and_fault_scenarios_then_add_sensor_profiles
 blockers:
-  - container_exact_sha_tests_pending
-  - monitor_consumer_migration_pending
+  - scenario_exact_sha_tests_pending
+  - lidar_and_configurable_sensor_profiles_pending
   - confirm_license_and_publication_rights

@@ -1,5 +1,7 @@
 # Historia zmian
 
+- 2026-11-28: scenariusze stationary/straight/arc/outage, zegar /clock, harmonogram awarii mostu i metryki 30-sekundowego testu. Integracja ROS Monitor i kontener poprzedniej rewizji PASS.
+
 - 2026-11-28: samowystarczalny obraz ROS 2/Gazebo, launcher Docker/Podman, uruchamianie bez roota, CI tego samego obrazu i testy sprzątania.
 
 - 2026-11-28: pierwszy model mobilny przeniesiony ze scenariusza ROS Monitor, supervisor Python, jednokierunkowy most ROS 2, pakiet, CLI i niezależny test Harmonic/Jazzy.
