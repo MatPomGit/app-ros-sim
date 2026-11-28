@@ -70,6 +70,13 @@ class LauncherTests(unittest.TestCase):
             run_isolated("docker", environment="corridor")
         self.assertEqual(invoke.call_args_list[1].args[0][-2:], ["--environment", "corridor"])
 
+    def test_benchmark_passthrough(self):
+        with patch("sim_container.subprocess.run", return_value=Mock(returncode=0)) as invoke:
+            run_isolated("docker", duration=90, benchmark=True)
+        self.assertEqual(invoke.call_args_list[1].args[0][-1], "--benchmark")
+        with self.assertRaises(ValueError):
+            run_isolated("docker", duration=10, benchmark=True)
+
     def test_preview_passthrough(self):
         with patch("sim_container.subprocess.run", return_value=Mock(returncode=0)) as invoke:
             run_isolated("docker", preview=True)

@@ -12,6 +12,8 @@
 | Statyczne TF i profil percepcyjny RGB-D | [PASS historyczny](https://github.com/MatPomGit/app-ros-sim/actions/runs/46173167982), SHA a1ae17b65fc9b2bc7ec11d97f5368c026d1aa5ac |
 | Środowiska i rejestracja rosbag2 | NOT_RUN dla nowej rewizji |
 | Manipulator 2R i JointState | NOT_RUN dla nowej rewizji |
+| Podgląd sensorów | [PASS historyczny](https://github.com/MatPomGit/app-ros-sim/actions/runs/46173541883), SHA c242d11630b24a43dc73afe9c86fa0a5c766e744 |
+| Benchmark 90 s, perception | NOT_RUN dla nowej rewizji |
 | Podman / Fedora | NOT_RUN |
 | Gazebo GUI | NOT_RUN |
 | Fizyczne roboty | NOT_APPLICABLE dla symulatora |

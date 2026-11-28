@@ -38,7 +38,9 @@ def build(engine):
     subprocess.run([engine, "build", "--tag", IMAGE, str(ROOT)], check=True)
 
 
-def run_isolated(engine, duration=120, domain=87, motion=False, scenario=None, outage_seconds=5, profile="basic", preview=False, environment="auto", record=False):
+def run_isolated(engine, duration=120, domain=87, motion=False, scenario=None, outage_seconds=5, profile="basic", preview=False, environment="auto", record=False, benchmark=False):
+    if benchmark and duration < 30:
+        raise ValueError("Benchmark wymaga co najmniej 30 s.")
     if environment not in ENVIRONMENTS or (record and duration > 300):
         raise ValueError("Nieznane środowisko lub nagranie dłuższe niż 300 s.")
     if profile not in PROFILES:
@@ -73,6 +75,8 @@ def run_isolated(engine, duration=120, domain=87, motion=False, scenario=None, o
             args.extend(["--environment", environment])
         if record:
             args.append("--record")
+        if benchmark:
+            args.append("--benchmark")
         print(f"Uruchamianie {name} | domena ROS 2: {domain} | czas: {duration} s", flush=True)
         print(f"Topiki w drugim terminalu: {Path(engine).name} exec {name} bash -c 'source /opt/ros/jazzy/setup.bash && ros2 topic list'", flush=True)
         print("Zatrzymanie: Ctrl+C. Kontener i jego sieć zostaną usunięte.", flush=True)
@@ -184,6 +188,7 @@ def main(argv=None):
     run.add_argument("--preview", action="store_true", help="Strumień podglądu JSON")
     run.add_argument("--environment", choices=ENVIRONMENTS, default="auto")
     run.add_argument("--record", action="store_true", help="Zapis rosbag2 do build/experiments")
+    run.add_argument("--benchmark", action="store_true", help="Pomiar CPU, pamięci i dostępności sygnałów")
     args = parser.parse_args(argv)
     try:
         if args.command == "gui":
@@ -209,6 +214,8 @@ def main(argv=None):
             build(engine)
             return run_isolated(engine, duration, domain, scenario=scenario, outage_seconds=outage, profile=profile)
         if args.command == "run":
+            if args.benchmark and args.duration < 30:
+                raise ValueError("Benchmark wymaga co najmniej 30 s.")
             if args.record and args.duration > 300:
                 raise ValueError("Zapis eksperymentu maksymalnie 300 s")
             validate_scenario("straight" if args.motion else (args.scenario or "stationary"),
@@ -222,7 +229,7 @@ def main(argv=None):
         build(engine)
         if args.command == "run":
             return run_isolated(engine, args.duration, args.domain, args.motion,
-                                args.scenario, args.outage_seconds, args.profile, args.preview, args.environment, args.record)
+                                args.scenario, args.outage_seconds, args.profile, args.preview, args.environment, args.record, args.benchmark)
     except (KeyboardInterrupt, EOFError):
         print("\nAnulowano.", file=sys.stderr)
         return 130

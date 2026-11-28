@@ -1,5 +1,7 @@
 # Historia zmian
 
+- 2026-11-28: benchmark zasobów cgroup v2, dostępności sensorów i RTF, test 90 s profilu perception oraz deterministyczne testy liczników.
+
 - 2026-11-28: stacjonarny manipulator 2R, regulacja pozycji w Gazebo, JointState, kinematyka prosta, scenariusz sweep, podgląd i test natywny.
 
 - 2026-11-28: niezależne środowiska open/room/corridor, opcjonalny zapis rosbag2 z manifestem, miękkim limitem rozmiaru i eksportem z kontenera.

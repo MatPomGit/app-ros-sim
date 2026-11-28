@@ -89,3 +89,27 @@ jobs:
             -v "$PWD/tests/native_arm.py:/tmp/native_arm.py:ro" \
             -e ROS_SIM_ISOLATED=1 ros-sim:local \
             bash -c 'timeout 100 python3 /tmp/native_arm.py'
+      - name: Perception soak and container resource benchmark
+        run: |
+          set -euo pipefail
+          network="ros-sim-soak-${GITHUB_RUN_ID}"
+          docker network create --internal "$network"
+          trap 'docker network rm "$network"' EXIT
+          docker run --rm --network "$network" --cap-drop ALL --security-opt no-new-privileges \
+            -e ROS_SIM_ISOLATED=1 -e LIBGL_ALWAYS_SOFTWARE=1 ros-sim:local \
+            python3 -m ros_sim run --profile perception --duration 90 --benchmark \
+            | tee /tmp/ros-sim-soak.log
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          lines = [line.removeprefix("ROS_SIM_BENCHMARK ") for line in Path("/tmp/ros-sim-soak.log").read_text().splitlines() if line.startswith("ROS_SIM_BENCHMARK ")]
+          assert len(lines) == 1
+          report = json.loads(lines[0])
+          assert not report["interrupted"] and report["wall_s"] >= 89
+          assert report["all_signals_seen"], report
+          assert report["steady_state_samples"] >= 30, report
+          assert report["clock_reversals"] == 0, report
+          assert report["real_time_factor"] > 0, report
+          assert all(v >= 0.9 for v in report["fresh_fraction"].values()), report
+          print("PASS: 90 s perception soak", json.dumps(report))
+          PY

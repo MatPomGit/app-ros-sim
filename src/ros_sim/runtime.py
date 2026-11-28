@@ -306,6 +306,7 @@ def main(argv=None):
     run.add_argument("--duration", type=int, default=60)
     run.add_argument("--gui", action="store_true")
     run.add_argument("--preview", action="store_true", help="Read-only local preview stream")
+    run.add_argument("--benchmark", action="store_true", help="Measure container resources and signal availability")
     mode = run.add_mutually_exclusive_group()
     mode.add_argument("--motion", action="store_true", help="Alias for straight scenario")
     mode.add_argument("--scenario", choices=SCENARIOS, default="stationary")
@@ -321,7 +322,9 @@ def main(argv=None):
         parser.error(str(exc))
     if args.record and args.duration > 300:
         parser.error("Recording duration must not exceed 300 seconds")
-    if (scenario != "stationary" or args.preview or args.record) and os.environ.get("ROS_SIM_ISOLATED") != "1":
+    if args.benchmark and args.duration < 30:
+        parser.error("Benchmark requires at least 30 seconds")
+    if (scenario != "stationary" or args.preview or args.record or args.benchmark) and os.environ.get("ROS_SIM_ISOLATED") != "1":
         parser.error("Motion, outage and preview require isolated simulation")
     try:
         # Cooperatively stop on SIGINT/SIGTERM, including during child shutdown.
@@ -333,21 +336,30 @@ def main(argv=None):
         try:
             with Simulator(args.domain, args.partition, args.gui, args.profile, args.environment) as sim:
                 from ros_sim.preview import Preview
-                context = Preview(args.domain, args.profile) if args.preview else nullcontext(None)
+                context = Preview(args.domain, args.profile) if args.preview or args.benchmark else nullcontext(None)
                 from ros_sim.recording import Recorder
                 recording = Recorder(sim, describe(args.profile, args.environment), scenario,
                                      args.duration, args.outage_seconds) if args.record else nullcontext(None)
                 with recording as recorder, context as preview:
+                    from ros_sim.benchmark import Benchmark
+                    benchmark = Benchmark(args.profile) if args.benchmark else None
                     def tick():
                         if recorder:
                             recorder.check()
                         if preview:
-                            preview.tick()
+                            preview.tick(emit=args.preview)
+                        if benchmark:
+                            benchmark.observe(preview.latest.snapshot())
                     report = run_scenario(sim, scenario, args.duration, args.outage_seconds,
                                           should_stop=lambda: stopped or bool(recorder and recorder.limit_reached),
                                           on_tick=tick)
                     if recorder:
                         recorder.finish(report)
+                    if benchmark:
+                        metrics = benchmark.report(report["interrupted"])
+                        metrics["scenario"] = scenario
+                        metrics["environment"] = sim.environment
+                        print("ROS_SIM_BENCHMARK " + json.dumps(metrics, allow_nan=False), flush=True)
                 print(json.dumps(report), flush=True)
         finally:
             for sig, handler in previous.items():

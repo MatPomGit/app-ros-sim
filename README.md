@@ -24,6 +24,8 @@ python3 scripts/sim_container.py run --duration 120 --scenario arc
 
 Można jawnie wybrać `--engine docker` lub `--engine podman` przed `run`. Kontener działa bez GUI, w odrębnej sieci wewnętrznej bez portów hosta. Scenariusze: stationary, straight, arc, outage. Przykład awarii: `python3 scripts/sim_container.py run --duration 35 --scenario outage --outage-seconds 5`. Zegar `/clock` umożliwia użycie czasu symulacji. Zewnętrzni konsumenci wymagają jawnej konfiguracji wspólnego izolowanego środowiska; sam host nie zobaczy topiców kontenera.
 
+Test wydajności bez dodatkowych pakietów: `python3 scripts/sim_container.py run --profile perception --duration 120 --benchmark`. Raportuje RTF, dostępność sensorów i zasoby kontenera.
+
 ## Uruchomienie natywne (opcjonalne)
 
 Na Ubuntu 24.04 z ROS 2 Jazzy i Gazebo Harmonic:

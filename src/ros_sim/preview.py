@@ -171,10 +171,10 @@ class Preview:
             raise
         return self
 
-    def tick(self):
+    def tick(self, emit=True):
         for _ in range(12):
             self.executor.spin_once(timeout_sec=0)
-        if monotonic() >= self.next_output:
+        if emit and monotonic() >= self.next_output:
             print(encode(self.latest.snapshot()), flush=True)
             self.next_output = monotonic() + 1
 
