@@ -37,6 +37,8 @@ pre{margin:12px 0 0;background:#101820;color:#dce7f3;border-radius:10px;padding:
 <h2>1. Wybierz robota i scenariusz</h2>
 <label class="field">Profil robota<select id="profile"><option value="basic">Podstawowy · IMU, odometria, TF2</option><option value="navigation">Nawigacyjny · LiDAR i przeszkody</option><option value="perception">Percepcyjny · LiDAR i RGB-D</option></select></label>
 <p id="profile-hint">Lekki profil do testów komunikacji i telemetrii.</p>
+<label class="field">Środowisko<select id="environment"><option value="auto">Automatyczne (zalecane)</option><option value="open">Otwarta przestrzeń</option><option value="room">Pomieszczenie</option><option value="corridor">Korytarz</option></select></label>
+<p>Wybór środowiska nie zmienia zestawu sensorów.</p>
 <fieldset id="scenarios" class="scenarios">
 <label class="choice"><input type="radio" name="scenario" value="stationary" checked><span><b>Postój robota</b><small>Sprawdź sensory, TF2 i zegar symulacji.</small></span></label>
 <label class="choice"><input type="radio" name="scenario" value="straight"><span><b>Jazda prosto</b><small>Obserwuj telemetrię i odometrię.</small></span></label>
@@ -47,6 +49,7 @@ pre{margin:12px 0 0;background:#101820;color:#dce7f3;border-radius:10px;padding:
 <label class="field">Czas symulacji (s)<input id="duration" type="number" min="1" max="3600" value="120" required></label>
 <label id="outage-field" class="field" hidden>Czas awarii (s)<input id="outage" type="number" min="1" max="60" value="5" required></label>
 </div>
+<label><input id="record" type="checkbox"> Zapisz eksperyment (pełne komunikaty ROS 2)</label><p>Opcjonalny zapis rosbag2 do build/experiments, maks. 300 s, miękki limit 512 MiB.</p>
 <details><summary>Ustawienia zaawansowane</summary><div class="fields">
 <label class="field">Domena ROS 2<input id="domain" type="number" min="1" max="232" value="87" required></label>
 <label class="field">Silnik kontenerowy<select id="engine"><option value="">Automatyczny</option><option>docker</option><option>podman</option></select></label>
@@ -69,6 +72,7 @@ function updateFields(){
   const s=scenario();
   $('outage-field').hidden=s!=='outage';
   $('profile-hint').textContent=$('profile').value==='perception'?'LiDAR, obraz kolorowy i głębia 320 × 240. Większe wymagania obliczeniowe.':$('profile').value==='navigation'?'Skan 180°, środowisko z przeszkodami. Renderowanie programowe może być wolniejsze.':'Lekki profil do testów komunikacji i telemetrii.';
+  $('duration').max=$('record').checked?300:3600;
   $('duration').min=s==='outage'?Number($('outage').value)+20:s==='stationary'?1:5;
 }
 function clearCanvas(id){
@@ -118,7 +122,7 @@ function render(state){
   renderPreview(state);
   const active=state.active, locked=active||busy;
   $('scenarios').disabled=locked;
-  for(const id of ['profile','duration','outage','domain','engine','start','doctor','exit'])$(id).disabled=locked;
+  for(const id of ['profile','environment','record','duration','outage','domain','engine','start','doctor','exit'])$(id).disabled=locked;
   $('stop').disabled=!active||state.stopping||busy;
   $('status').textContent=state.stopping?'Zatrzymywanie':active?'W trakcie':state.code===null?'Gotowy':state.code===0?'Zakończono':state.code===130?'Anulowano':'Błąd';
   $('description').textContent=state.stopping?'Trwa bezpieczne kończenie procesu.':active?
@@ -151,11 +155,12 @@ async function action(name,data={}){
 $('profile').addEventListener('change',()=>{updateFields();if(latest)renderPreview(latest)});
 $('scenarios').addEventListener('change',updateFields);
 $('outage').addEventListener('input',updateFields);
+$('record').addEventListener('change',updateFields);
 $('start').addEventListener('click',()=>{
   updateFields();
   for(const id of ['duration','domain',...(scenario()==='outage'?['outage']:[])])
     if(!$(id).reportValidity())return;
-  action('start',{profile:$('profile').value,scenario:scenario(),duration:Number($('duration').value),domain:Number($('domain').value),outage:scenario()==='outage'?Number($('outage').value):5,engine:$('engine').value});
+  action('start',{profile:$('profile').value,environment:$('environment').value,record:$('record').checked,scenario:scenario(),duration:Number($('duration').value),domain:Number($('domain').value),outage:scenario()==='outage'?Number($('outage').value):5,engine:$('engine').value});
 });
 $('stop').addEventListener('click',()=>action('stop'));
 $('doctor').addEventListener('click',()=>action('doctor',{engine:$('engine').value}));

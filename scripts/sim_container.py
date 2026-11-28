@@ -9,7 +9,7 @@ import uuid
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from ros_sim.runtime import SCENARIOS, validate_scenario
-from ros_sim.profiles import PROFILES
+from ros_sim.profiles import PROFILES, ENVIRONMENTS
 
 IMAGE = "ros-sim:local"
 PRESETS = {
@@ -37,7 +37,9 @@ def build(engine):
     subprocess.run([engine, "build", "--tag", IMAGE, str(ROOT)], check=True)
 
 
-def run_isolated(engine, duration=120, domain=87, motion=False, scenario=None, outage_seconds=5, profile="basic", preview=False):
+def run_isolated(engine, duration=120, domain=87, motion=False, scenario=None, outage_seconds=5, profile="basic", preview=False, environment="auto", record=False):
+    if environment not in ENVIRONMENTS or (record and duration > 300):
+        raise ValueError("Nieznane środowisko lub nagranie dłuższe niż 300 s.")
     if profile not in PROFILES:
         raise ValueError("Nieznany profil robota.")
     validate_scenario("straight" if motion else (scenario or "stationary"), duration, outage_seconds)
@@ -48,8 +50,10 @@ def run_isolated(engine, duration=120, domain=87, motion=False, scenario=None, o
     name = "ros-sim-" + uuid.uuid4().hex[:12]
     network = name + "-net"
     subprocess.run([engine, "network", "create", "--internal", network], check=True)
+    export_ok = not record
+    code = 1
     try:
-        args = [engine, "run", "--rm", "--name", name, "--network", network,
+        args = [engine, "run", *([] if record else ["--rm"]), "--name", name, "--network", network,
                 "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
                 "--stop-timeout", "35",
                 "-e", "ROS_SIM_ISOLATED=1", "-e", f"ROS_DOMAIN_ID={domain}",
@@ -64,19 +68,36 @@ def run_isolated(engine, duration=120, domain=87, motion=False, scenario=None, o
             args.extend(["--scenario", scenario, "--outage-seconds", str(outage_seconds)])
         if preview:
             args.append("--preview")
+        if environment != "auto":
+            args.extend(["--environment", environment])
+        if record:
+            args.append("--record")
         print(f"Uruchamianie {name} | domena ROS 2: {domain} | czas: {duration} s", flush=True)
         print(f"Topiki w drugim terminalu: {Path(engine).name} exec {name} bash -c 'source /opt/ros/jazzy/setup.bash && ros2 topic list'", flush=True)
         print("Zatrzymanie: Ctrl+C. Kontener i jego sieć zostaną usunięte.", flush=True)
         code = subprocess.run(args, check=False).returncode
         print("Symulacja zakończona." if code == 0 else f"Symulacja zakończona z kodem {code}.", flush=True)
-        return code
     finally:
         # Only resources created by this invocation, never an existing user container.
         subprocess.run([engine, "stop", "--time", "35", name],
                        check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if record:
+            destination = ROOT / "build" / "experiments" / name
+            try:
+                destination.mkdir(parents=True, mode=0o700, exist_ok=False)
+                copied = subprocess.run([engine, "cp", name + ":/home/simuser/experiment/.", str(destination)], check=False)
+                export_ok = copied.returncode == 0 and (destination / "manifest.json").is_file()
+                if export_ok:
+                    print(f"Zapis eksperymentu: {destination}", flush=True)
+                    subprocess.run([engine, "rm", name], check=False)
+                else:
+                    print(f"Nie udało się wyeksportować zapisu. Zachowano kontener {name} do odzyskania.", file=sys.stderr)
+            except OSError as exc:
+                print(f"Błąd eksportu ({name}): {exc}", file=sys.stderr)
         result = subprocess.run([engine, "network", "rm", network], check=False)
         if result.returncode:
             print(f"Network cleanup failed: {network}", file=sys.stderr)
+    return code if export_ok else 1
 
 
 def show_presets():
@@ -159,6 +180,8 @@ def main(argv=None):
     mode.add_argument("--scenario", choices=SCENARIOS)
     run.add_argument("--outage-seconds", type=int, default=5)
     run.add_argument("--preview", action="store_true", help="Strumień podglądu JSON")
+    run.add_argument("--environment", choices=ENVIRONMENTS, default="auto")
+    run.add_argument("--record", action="store_true", help="Zapis rosbag2 do build/experiments")
     args = parser.parse_args(argv)
     try:
         if args.command == "gui":
@@ -184,6 +207,8 @@ def main(argv=None):
             build(engine)
             return run_isolated(engine, duration, domain, scenario=scenario, outage_seconds=outage, profile=profile)
         if args.command == "run":
+            if args.record and args.duration > 300:
+                raise ValueError("Zapis eksperymentu maksymalnie 300 s")
             validate_scenario("straight" if args.motion else (args.scenario or "stationary"),
                               args.duration, args.outage_seconds)
             if not 1 <= args.domain <= 232:
@@ -195,7 +220,7 @@ def main(argv=None):
         build(engine)
         if args.command == "run":
             return run_isolated(engine, args.duration, args.domain, args.motion,
-                                args.scenario, args.outage_seconds, args.profile, args.preview)
+                                args.scenario, args.outage_seconds, args.profile, args.preview, args.environment, args.record)
     except (KeyboardInterrupt, EOFError):
         print("\nAnulowano.", file=sys.stderr)
         return 130

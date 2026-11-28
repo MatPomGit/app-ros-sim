@@ -25,6 +25,17 @@ class SimulationTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 build_world('../unknown', tmp)
 
+    def test_environment_independent_of_sensors(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = ElementTree.parse(build_world("basic", tmp, "corridor")).getroot()
+            self.assertIsNotNone(root.find('.//model[@name="left_wall"]'))
+            self.assertIsNone(root.find('.//sensor[@type="gpu_lidar"]'))
+            root = ElementTree.parse(build_world("navigation", tmp, "open")).getroot()
+            self.assertIsNotNone(root.find('.//sensor[@type="gpu_lidar"]'))
+            self.assertIsNone(root.find('.//model[@name="front_wall"]'))
+            self.assertEqual(describe("navigation")["environment"], "room")
+            self.assertEqual(describe("basic", "corridor")["environment"], "corridor")
+
     def test_perception_profile(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = ElementTree.parse(build_world("perception", tmp)).getroot()

@@ -12,7 +12,7 @@ Wymagany jest tylko działający Docker lub Podman i Python 3 do launchera. Przy
 python3 scripts/sim_container.py gui
 ```
 
-Panel lokalny w przeglądarce: wybierz profil robota (podstawowy, nawigacyjny z LiDAR-em lub percepcyjny z RGB-D), scenariusz, czas i Uruchom symulację. Dostępne są Zatrzymaj, Sprawdź środowisko, podgląd telemetrii, LiDAR i miniatur RGB-D, log techniczny i opcjonalne ustawienia zaawansowane. Nie wymaga instalacji GUI ani udostępniania portów kontenera. Zakończ panel przyciskiem lub Ctrl+C; zamknięcie karty nie zatrzymuje symulacji.
+Panel lokalny w przeglądarce: wybierz profil robota (podstawowy, nawigacyjny z LiDAR-em lub percepcyjny z RGB-D), środowisko, scenariusz, czas i Uruchom symulację. Opcjonalny zapis eksperymentu eksportuje pełne komunikaty ROS 2 do build/experiments. Dostępne są Zatrzymaj, Sprawdź środowisko, podgląd telemetrii, LiDAR i miniatur RGB-D, log techniczny i opcjonalne ustawienia zaawansowane. Nie wymaga instalacji GUI ani udostępniania portów kontenera. Zakończ panel przyciskiem lub Ctrl+C; zamknięcie karty nie zatrzymuje symulacji.
 
 Menu terminalowe: `python3 scripts/sim_container.py`. Wybierz numer scenariusza, zaakceptuj czas (domyślnie 120 s) i uruchom. Domena 87, izolowana sieć i sprzątanie są automatyczne. Ctrl+C kończy symulację. `python3 scripts/sim_container.py doctor` sprawdza silnik i dostępność obrazu bez uruchamiania. `python3 scripts/sim_container.py list` pokazuje scenariusze bez wymagania Docker/Podman.
 

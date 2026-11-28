@@ -1,5 +1,7 @@
 # Historia zmian
 
+- 2026-11-28: niezależne środowiska open/room/corridor, opcjonalny zapis rosbag2 z manifestem, miękkim limitem rozmiaru i eksportem z kontenera.
+
 - 2026-11-28: podgląd sensorów w panelu lokalnym, odometria, IMU, zegar, skan LiDAR i miniatury RGB-D, wygaszanie nieaktualnych próbek, ograniczony protokół stdout.
 
 - 2026-11-28: profil percepcyjny RGB-D, CameraInfo i statyczne TF LiDAR oraz kamery, oddzielny most optyczny i natywne testy geometrii.

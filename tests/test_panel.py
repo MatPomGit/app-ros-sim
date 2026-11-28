@@ -72,6 +72,9 @@ class PanelTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             command_for("start", {"profile": "../unknown"})
         self.assertIn("navigation", command_for("start", {"profile": "navigation"}))
+        self.assertIn("--record", command_for("start", {"record": True, "environment": "corridor"}))
+        with self.assertRaises(ValueError):
+            command_for("start", {"record": True, "duration": 301})
 
     def test_exit_refuses_active_job(self):
         self.job.snapshot.return_value = {"active": True}

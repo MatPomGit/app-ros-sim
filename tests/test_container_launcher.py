@@ -65,6 +65,11 @@ class LauncherTests(unittest.TestCase):
         self.assertNotIn("host", commands[1])
         self.assertEqual(commands[-1], ["docker", "network", "rm", commands[0][-1]])
 
+    def test_environment_passthrough(self):
+        with patch("sim_container.subprocess.run", return_value=Mock(returncode=0)) as invoke:
+            run_isolated("docker", environment="corridor")
+        self.assertEqual(invoke.call_args_list[1].args[0][-2:], ["--environment", "corridor"])
+
     def test_preview_passthrough(self):
         with patch("sim_container.subprocess.run", return_value=Mock(returncode=0)) as invoke:
             run_isolated("docker", preview=True)

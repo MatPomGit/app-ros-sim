@@ -9,7 +9,8 @@
 | Interaktywne menu i diagnostyka launchera | [PASS historyczny](https://github.com/MatPomGit/app-ros-sim/actions/runs/46167545919), SHA 6081020dca5c7b5b6982d6df349956fc351ae655 |
 | Lokalny panel, testy HTTP | [PASS historyczny](https://github.com/MatPomGit/app-ros-sim/actions/runs/46169003686), SHA 8c9e04fb914ea15c35feb04d71a4fc6e5b5cfde0; manualny GUI NOT_RUN |
 | LiDAR / Mesa EGL, profil nawigacyjny | [PASS historyczny](https://github.com/MatPomGit/app-ros-sim/actions/runs/46169003685), ten sam SHA |
-| Statyczne TF i profil percepcyjny RGB-D | NOT_RUN dla nowej rewizji |
+| Statyczne TF i profil percepcyjny RGB-D | [PASS historyczny](https://github.com/MatPomGit/app-ros-sim/actions/runs/46173167982), SHA a1ae17b65fc9b2bc7ec11d97f5368c026d1aa5ac |
+| Środowiska i rejestracja rosbag2 | NOT_RUN dla nowej rewizji |
 | Podman / Fedora | NOT_RUN |
 | Gazebo GUI | NOT_RUN |
 | Fizyczne roboty | NOT_APPLICABLE dla symulatora |

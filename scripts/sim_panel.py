@@ -12,7 +12,7 @@ import sys
 import threading
 import webbrowser
 
-from sim_container import SCENARIOS, PROFILES, validate_scenario
+from sim_container import SCENARIOS, PROFILES, ENVIRONMENTS, validate_scenario
 from ros_sim.preview import PREFIX, MAX_LINE, decode
 from time import monotonic
 
@@ -36,6 +36,10 @@ def command_for(action, options, engine=None):
     profile = options.get("profile", "basic")
     if profile not in PROFILES:
         raise ValueError("Nieznany profil robota.")
+    environment = options.get("environment", "auto")
+    record = options.get("record", False)
+    if environment not in ENVIRONMENTS or type(record) is not bool:
+        raise ValueError("Nieznane środowisko lub opcja zapisu.")
     scenario = options.get("scenario", "stationary")
     duration = options.get("duration", 120)
     domain = options.get("domain", 87)
@@ -45,8 +49,11 @@ def command_for(action, options, engine=None):
     if not 1 <= domain <= 232:
         raise ValueError("Domena ROS 2: 1–232.")
     validate_scenario(scenario, duration, outage)
+    if record and duration > 300:
+        raise ValueError("Zapis eksperymentu maksymalnie 300 s.")
     return command + ["run", "--profile", profile, "--scenario", scenario, "--duration", str(duration),
-                      "--domain", str(domain), "--outage-seconds", str(outage), "--preview"]
+                      "--domain", str(domain), "--outage-seconds", str(outage), "--preview",
+                      "--environment", environment] + (["--record"] if record else [])
 
 
 class Job:

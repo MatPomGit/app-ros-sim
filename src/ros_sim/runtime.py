@@ -11,7 +11,7 @@ import signal
 import subprocess
 import sys
 import tempfile
-from ros_sim.profiles import WORLD, PROFILES, SCAN, RGBD, LIDAR_FRAME, CAMERA_FRAME, build_world
+from ros_sim.profiles import WORLD, PROFILES, SCAN, RGBD, LIDAR_FRAME, CAMERA_FRAME, build_world, ENVIRONMENTS, resolve_environment
 from time import monotonic, sleep
 
 ODOM = "/monitor_sim/odom"
@@ -27,7 +27,7 @@ BRIDGE_ARGS = [
 ]
 
 
-def describe(profile="basic"):
+def describe(profile="basic", environment="auto"):
     if profile not in PROFILES:
         raise ValueError("Unknown robot profile")
     result = {"schema_version": 1, "scenario": "mobile-lab",
@@ -37,7 +37,8 @@ def describe(profile="basic"):
             "scenarios": list(SCENARIOS),
             "frames": {"target": "monitor_odom", "source": "monitor_base"},
             "synthetic": True, "bridge_direction": "GZ_TO_ROS",
-            "profile": profile, "profiles": list(PROFILES)}
+            "profile": profile, "profiles": list(PROFILES),
+            "environment": resolve_environment(profile, environment), "environments": list(ENVIRONMENTS)}
     if profile != "basic":
         result["topics"].update({SCAN: "sensor_msgs/msg/LaserScan",
                                  "/tf_static": "tf2_msgs/msg/TFMessage"})
@@ -52,10 +53,11 @@ def describe(profile="basic"):
 
 class Simulator:
     """Owns Gazebo and bridge processes; never bridges ROS velocity commands."""
-    def __init__(self, domain=87, partition="ros_sim", gui=False, profile="basic"):
+    def __init__(self, domain=87, partition="ros_sim", gui=False, profile="basic", environment="auto"):
         if profile not in PROFILES:
             raise ValueError("Unknown robot profile")
         self.profile = profile
+        self.environment = resolve_environment(profile, environment)
         self.world_directory = None
         if type(domain) is not int or not 1 <= domain <= 232:
             raise ValueError("Choose a dedicated ROS domain (1..232)")
@@ -84,10 +86,10 @@ class Simulator:
         try:
             flags = [] if self.gui else ["-s"]
             world = WORLD
-            if self.profile != "basic":
+            if self.profile != "basic" or self.environment != "open":
                 self.world_directory = tempfile.TemporaryDirectory(prefix="ros-sim-world-")
-                world = build_world(self.profile, self.world_directory.name)
-                if not self.gui:
+                world = build_world(self.profile, self.world_directory.name, self.environment)
+                if not self.gui and self.profile != "basic":
                     flags.append("--headless-rendering")
                     self.env.setdefault("LIBGL_ALWAYS_SOFTWARE", "1")
             self.sim = self._spawn(["gz", "sim", *flags, "-r", str(world)])
@@ -265,8 +267,11 @@ def main(argv=None):
     commands = parser.add_subparsers(dest="command", required=True)
     describe_parser = commands.add_parser("describe")
     describe_parser.add_argument("--profile", choices=PROFILES, default="basic")
+    describe_parser.add_argument("--environment", choices=ENVIRONMENTS, default="auto")
     run = commands.add_parser("run")
     run.add_argument("--profile", choices=PROFILES, default="basic")
+    run.add_argument("--environment", choices=ENVIRONMENTS, default="auto")
+    run.add_argument("--record", action="store_true", help="Record a bounded rosbag2 experiment")
     run.add_argument("--domain", type=int, default=87)
     run.add_argument("--partition", default="ros_sim")
     run.add_argument("--duration", type=int, default=60)
@@ -278,14 +283,16 @@ def main(argv=None):
     run.add_argument("--outage-seconds", type=int, default=5)
     args = parser.parse_args(argv)
     if args.command == "describe":
-        print(json.dumps(describe(args.profile), indent=2))
+        print(json.dumps(describe(args.profile, args.environment), indent=2))
         return 0
     scenario = "straight" if args.motion else args.scenario
     try:
         validate_scenario(scenario, args.duration, args.outage_seconds)
     except ValueError as exc:
         parser.error(str(exc))
-    if (scenario != "stationary" or args.preview) and os.environ.get("ROS_SIM_ISOLATED") != "1":
+    if args.record and args.duration > 300:
+        parser.error("Recording duration must not exceed 300 seconds")
+    if (scenario != "stationary" or args.preview or args.record) and os.environ.get("ROS_SIM_ISOLATED") != "1":
         parser.error("Motion, outage and preview require isolated simulation")
     try:
         # Cooperatively stop on SIGINT/SIGTERM, including during child shutdown.
@@ -295,13 +302,23 @@ def main(argv=None):
             stopped = True
         previous = {sig: signal.signal(sig, request_stop) for sig in (signal.SIGINT, signal.SIGTERM)}
         try:
-            with Simulator(args.domain, args.partition, args.gui, args.profile) as sim:
+            with Simulator(args.domain, args.partition, args.gui, args.profile, args.environment) as sim:
                 from ros_sim.preview import Preview
                 context = Preview(args.domain, args.profile) if args.preview else nullcontext(None)
-                with context as preview:
+                from ros_sim.recording import Recorder
+                recording = Recorder(sim, describe(args.profile, args.environment), scenario,
+                                     args.duration, args.outage_seconds) if args.record else nullcontext(None)
+                with recording as recorder, context as preview:
+                    def tick():
+                        if recorder:
+                            recorder.check()
+                        if preview:
+                            preview.tick()
                     report = run_scenario(sim, scenario, args.duration, args.outage_seconds,
-                                          should_stop=lambda: stopped,
-                                          on_tick=preview.tick if preview else lambda: None)
+                                          should_stop=lambda: stopped or bool(recorder and recorder.limit_reached),
+                                          on_tick=tick)
+                    if recorder:
+                        recorder.finish(report)
                 print(json.dumps(report), flush=True)
         finally:
             for sig, handler in previous.items():

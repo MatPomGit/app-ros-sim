@@ -59,3 +59,23 @@ jobs:
             -v "$PWD/tests/native_rgbd.py:/tmp/native_rgbd.py:ro" \
             -e ROS_SIM_ISOLATED=1 -e LIBGL_ALWAYS_SOFTWARE=1 ros-sim:local \
             bash -c 'timeout 125 python3 /tmp/native_rgbd.py'
+      - name: Record and export actual ROS 2 experiment
+        run: |
+          set -euo pipefail
+          python scripts/sim_container.py --engine docker run --duration 15 --environment corridor --record
+          python - <<'PY'
+          from pathlib import Path
+          import json, sqlite3
+          manifests = list(Path("build/experiments").glob("*/manifest.json"))
+          assert len(manifests) == 1
+          manifest = json.loads(manifests[0].read_text())
+          assert manifest["status"] == "complete", manifest
+          assert manifest["contract"]["environment"] == "corridor"
+          files = list((manifests[0].parent / "bag").glob("*.db3"))
+          assert files
+          with sqlite3.connect(files[0].resolve().as_uri() + "?mode=ro", uri=True) as db:
+              assert db.execute("SELECT COUNT(*) FROM messages").fetchone()[0] > 0
+              topics = {r[0] for r in db.execute("SELECT name FROM topics")}
+              assert "/monitor_sim/odom" in topics
+          print("PASS: exported rosbag2 SQLite and experiment manifest")
+          PY
