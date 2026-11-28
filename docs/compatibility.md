@@ -7,8 +7,9 @@
 | Integracja ROS Monitor | [PASS historyczny](https://github.com/MatPomGit/app-ros-monitor/actions/runs/46164075391), SHA 690f89df6d49e4452bb3e4ca806ec69218fe2820 |
 | Zegar i scenariusze awarii | [PASS historyczny](https://github.com/MatPomGit/app-ros-sim/actions/runs/46166915215), SHA 116e752be09d689d10715665b67f177f600ba22f |
 | Interaktywne menu i diagnostyka launchera | [PASS historyczny](https://github.com/MatPomGit/app-ros-sim/actions/runs/46167545919), SHA 6081020dca5c7b5b6982d6df349956fc351ae655 |
-| Lokalny panel przeglądarkowy | NOT_RUN dla nowej rewizji |
-| LiDAR / Mesa EGL, profil nawigacyjny | NOT_RUN dla nowej rewizji |
+| Lokalny panel, testy HTTP | [PASS historyczny](https://github.com/MatPomGit/app-ros-sim/actions/runs/46169003686), SHA 8c9e04fb914ea15c35feb04d71a4fc6e5b5cfde0; manualny GUI NOT_RUN |
+| LiDAR / Mesa EGL, profil nawigacyjny | [PASS historyczny](https://github.com/MatPomGit/app-ros-sim/actions/runs/46169003685), ten sam SHA |
+| Statyczne TF i profil percepcyjny RGB-D | NOT_RUN dla nowej rewizji |
 | Podman / Fedora | NOT_RUN |
 | Gazebo GUI | NOT_RUN |
 | Fizyczne roboty | NOT_APPLICABLE dla symulatora |

@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from ros_sim.runtime import Simulator, WORLD, BRIDGE_ARGS, describe, run_scenario, validate_scenario
 
 
-from ros_sim.profiles import build_world, SCAN
+from ros_sim.profiles import build_world, SCAN, RGBD
 
 
 class SimulationTests(unittest.TestCase):
@@ -24,6 +24,16 @@ class SimulationTests(unittest.TestCase):
             self.assertNotIn(SCAN, describe()['topics'])
             with self.assertRaises(ValueError):
                 build_world('../unknown', tmp)
+
+    def test_perception_profile(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = ElementTree.parse(build_world("perception", tmp)).getroot()
+            self.assertIsNotNone(root.find('.//sensor[@type="gpu_lidar"]'))
+            camera = root.find('.//sensor[@type="rgbd_camera"]')
+            self.assertIsNotNone(camera)
+            self.assertEqual(camera.find("camera/image/width").text, "320")
+            self.assertIn(RGBD + "/depth_image", describe("perception")["topics"])
+            self.assertNotIn(RGBD + "/image", describe("navigation")["topics"])
 
     def test_world_and_contract(self):
         root = ElementTree.parse(WORLD).getroot()

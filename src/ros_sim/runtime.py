@@ -10,7 +10,7 @@ import signal
 import subprocess
 import sys
 import tempfile
-from ros_sim.profiles import WORLD, PROFILES, SCAN, build_world
+from ros_sim.profiles import WORLD, PROFILES, SCAN, RGBD, LIDAR_FRAME, CAMERA_FRAME, build_world
 from time import monotonic, sleep
 
 ODOM = "/monitor_sim/odom"
@@ -37,8 +37,15 @@ def describe(profile="basic"):
             "frames": {"target": "monitor_odom", "source": "monitor_base"},
             "synthetic": True, "bridge_direction": "GZ_TO_ROS",
             "profile": profile, "profiles": list(PROFILES)}
-    if profile == "navigation":
-        result["topics"][SCAN] = "sensor_msgs/msg/LaserScan"
+    if profile != "basic":
+        result["topics"].update({SCAN: "sensor_msgs/msg/LaserScan",
+                                 "/tf_static": "tf2_msgs/msg/TFMessage"})
+        result["frames"]["lidar"] = LIDAR_FRAME
+    if profile == "perception":
+        result["topics"].update({RGBD + "/image": "sensor_msgs/msg/Image",
+                                 RGBD + "/depth_image": "sensor_msgs/msg/Image",
+                                 RGBD + "/camera_info": "sensor_msgs/msg/CameraInfo"})
+        result["frames"]["camera_optical"] = CAMERA_FRAME
     return result
 
 
@@ -59,6 +66,8 @@ class Simulator:
         self.gui = gui
         self.sim = None
         self.bridge = None
+        self.camera_bridge = None
+        self.static_frames = []
 
     def _spawn(self, args):
         return subprocess.Popen(args, env=self.env, start_new_session=True,
@@ -74,7 +83,7 @@ class Simulator:
         try:
             flags = [] if self.gui else ["-s"]
             world = WORLD
-            if self.profile == "navigation":
+            if self.profile != "basic":
                 self.world_directory = tempfile.TemporaryDirectory(prefix="ros-sim-world-")
                 world = build_world(self.profile, self.world_directory.name)
                 if not self.gui:
@@ -82,6 +91,12 @@ class Simulator:
                     self.env.setdefault("LIBGL_ALWAYS_SOFTWARE", "1")
             self.sim = self._spawn(["gz", "sim", *flags, "-r", str(world)])
             self.start_bridge()
+            if self.profile != "basic":
+                self.static_frames.append(self._static_frame(LIDAR_FRAME, 0.22, 0.1))
+            if self.profile == "perception":
+                # Optical axes: z forward, x right, y down (REP-103).
+                self.static_frames.append(self._static_frame(CAMERA_FRAME, 0.22, 0.18,
+                                                             -math.pi / 2, -math.pi / 2))
         except BaseException:
             self.close()
             raise
@@ -93,9 +108,30 @@ class Simulator:
         if self.bridge is not None:
             raise RuntimeError("Bridge already started")
         args = list(BRIDGE_ARGS)
-        if self.profile == "navigation":
+        if self.profile != "basic":
             args.append(SCAN + "@sensor_msgs/msg/LaserScan[gz.msgs.LaserScan")
         self.bridge = self._spawn(["ros2", "run", "ros_gz_bridge", "parameter_bridge", *args])
+        if self.profile == "perception":
+            # Separate bridge so only camera messages receive the optical frame override.
+            camera_args = [RGBD + "/image@sensor_msgs/msg/Image[gz.msgs.Image",
+                           RGBD + "/depth_image@sensor_msgs/msg/Image[gz.msgs.Image",
+                           RGBD + "/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo"]
+            try:
+                self.camera_bridge = self._spawn(
+                    ["ros2", "run", "ros_gz_bridge", "parameter_bridge", *camera_args,
+                     "--ros-args", "-r", "__node:=ros_sim_camera_bridge",
+                     "-p", "override_frame_id:=" + CAMERA_FRAME])
+            except BaseException:
+                self.stop_bridge()
+                raise
+
+    def _static_frame(self, frame, x, z, roll=0.0, yaw=0.0):
+        return self._spawn(["ros2", "run", "tf2_ros", "static_transform_publisher",
+                            "--x", str(x), "--y", "0", "--z", str(z),
+                            "--roll", str(roll), "--pitch", "0", "--yaw", str(yaw),
+                            "--frame-id", "monitor_base", "--child-frame-id", frame,
+                            "--ros-args", "-r", "__node:=ros_sim_static_" +
+                            ("lidar" if frame == LIDAR_FRAME else "camera")])
 
     @staticmethod
     def _stop(proc):
@@ -115,14 +151,22 @@ class Simulator:
             proc.wait(timeout=5)
 
     def stop_bridge(self):
-        self._stop(self.bridge)
-        self.bridge = None
+        try:
+            if self.camera_bridge is not None:
+                self._stop(self.camera_bridge)
+                self.camera_bridge = None
+        finally:
+            self._stop(self.bridge)
+            self.bridge = None
 
     def close(self):
         try:
             self.stop_bridge()
         finally:
             try:
+                for process in self.static_frames:
+                    self._stop(process)
+                self.static_frames.clear()
                 self._stop(self.sim)
             finally:
                 self.sim = None
@@ -134,6 +178,9 @@ class Simulator:
         processes = [("Gazebo", self.sim)]
         if bridge_required:
             processes.append(("bridge", self.bridge))
+            if self.profile == "perception":
+                processes.append(("camera bridge", self.camera_bridge))
+        processes.extend(("static TF", proc) for proc in self.static_frames)
         for name, proc in processes:
             if proc is None or proc.poll() is not None:
                 raise RuntimeError(f"{name} stopped")

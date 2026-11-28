@@ -31,7 +31,7 @@ pre{margin:12px 0 0;background:#101820;color:#dce7f3;border-radius:10px;padding:
 <header><div><h1>ROS Sim</h1><p>ROS 2 Jazzy · Gazebo Harmonic</p></div><div class="status" id="status" role="status">Gotowy</div></header>
 <section>
 <h2>1. Wybierz robota i scenariusz</h2>
-<label class="field">Profil robota<select id="profile"><option value="basic">Podstawowy · IMU, odometria, TF2</option><option value="navigation">Nawigacyjny · LiDAR i przeszkody</option></select></label>
+<label class="field">Profil robota<select id="profile"><option value="basic">Podstawowy · IMU, odometria, TF2</option><option value="navigation">Nawigacyjny · LiDAR i przeszkody</option><option value="perception">Percepcyjny · LiDAR i RGB-D</option></select></label>
 <p id="profile-hint">Lekki profil do testów komunikacji i telemetrii.</p>
 <fieldset id="scenarios" class="scenarios">
 <label class="choice"><input type="radio" name="scenario" value="stationary" checked><span><b>Postój robota</b><small>Sprawdź sensory, TF2 i zegar symulacji.</small></span></label>
@@ -63,7 +63,7 @@ function scenario(){return document.querySelector('input[name=scenario]:checked'
 function updateFields(){
   const s=scenario();
   $('outage-field').hidden=s!=='outage';
-  $('profile-hint').textContent=$('profile').value==='navigation'?'Skan 180°, środowisko z przeszkodami. Renderowanie programowe może być wolniejsze.':'Lekki profil do testów komunikacji i telemetrii.';
+  $('profile-hint').textContent=$('profile').value==='perception'?'LiDAR, obraz kolorowy i głębia 320 × 240. Większe wymagania obliczeniowe.':$('profile').value==='navigation'?'Skan 180°, środowisko z przeszkodami. Renderowanie programowe może być wolniejsze.':'Lekki profil do testów komunikacji i telemetrii.';
   $('duration').min=s==='outage'?Number($('outage').value)+20:s==='stationary'?1:5;
 }
 function render(state){

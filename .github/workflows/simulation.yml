@@ -49,3 +49,13 @@ jobs:
             -v "$PWD/tests/native_lidar.py:/tmp/native_lidar.py:ro" \
             -e ROS_SIM_ISOLATED=1 -e LIBGL_ALWAYS_SOFTWARE=1 ros-sim:local \
             bash -c 'timeout 110 python3 /tmp/native_lidar.py'
+      - name: Native perception profile RGB-D smoke
+        run: |
+          set -euo pipefail
+          network="ros-sim-rgbd-${GITHUB_RUN_ID}"
+          docker network create --internal "$network"
+          trap 'docker network rm "$network"' EXIT
+          docker run --rm --network "$network" --cap-drop ALL --security-opt no-new-privileges \
+            -v "$PWD/tests/native_rgbd.py:/tmp/native_rgbd.py:ro" \
+            -e ROS_SIM_ISOLATED=1 -e LIBGL_ALWAYS_SOFTWARE=1 ros-sim:local \
+            bash -c 'timeout 125 python3 /tmp/native_rgbd.py'
