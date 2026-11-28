@@ -79,3 +79,13 @@ jobs:
               assert "/monitor_sim/odom" in topics
           print("PASS: exported rosbag2 SQLite and experiment manifest")
           PY
+      - name: Native arm profile joint motion smoke
+        run: |
+          set -euo pipefail
+          network="ros-sim-arm-${GITHUB_RUN_ID}"
+          docker network create --internal "$network"
+          trap 'docker network rm "$network"' EXIT
+          docker run --rm --network "$network" --cap-drop ALL --security-opt no-new-privileges \
+            -v "$PWD/tests/native_arm.py:/tmp/native_arm.py:ro" \
+            -e ROS_SIM_ISOLATED=1 ros-sim:local \
+            bash -c 'timeout 100 python3 /tmp/native_arm.py'

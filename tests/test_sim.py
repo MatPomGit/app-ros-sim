@@ -25,6 +25,21 @@ class SimulationTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 build_world('../unknown', tmp)
 
+    def test_arm_profile(self):
+        from ros_sim.arm import JOINT_TOPIC, forward_kinematics
+        with tempfile.TemporaryDirectory() as tmp:
+            root = ElementTree.parse(build_world("arm", tmp)).getroot()
+            self.assertIsNone(root.find('.//model[@name="monitor_robot"]'))
+            self.assertEqual(len(root.findall('.//joint[@type="revolute"]')), 2)
+            self.assertIn(JOINT_TOPIC, describe("arm")["topics"])
+            self.assertNotIn("/monitor_sim/odom", describe("arm")["topics"])
+            self.assertAlmostEqual(forward_kinematics(0, 0)[0], 0.65)
+            with self.assertRaises(ValueError):
+                validate_scenario("straight", 60, profile="arm")
+            with self.assertRaises(ValueError):
+                validate_scenario("sweep", 60)
+            validate_scenario("sweep", 60, profile="arm")
+
     def test_environment_independent_of_sensors(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = ElementTree.parse(build_world("basic", tmp, "corridor")).getroot()

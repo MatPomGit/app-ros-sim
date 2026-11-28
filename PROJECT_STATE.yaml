@@ -11,8 +11,8 @@ device_validation_status: not_applicable
 pages_status: not_configured
 release_status: not_released
 source_version: 0.1.0
-next_action: verify_environment_and_recording_exact_sha
+next_action: verify_recording_and_arm_then_stabilize
 blockers:
-  - live_preview_and_recording_exact_sha_pending
+  - recording_and_arm_exact_sha_pending
   - manual_browser_and_podman_acceptance_pending
   - confirm_license_and_publication_rights

@@ -48,7 +48,7 @@ def command_for(action, options, engine=None):
         raise ValueError("Wybierz scenariusz i podaj liczby całkowite.")
     if not 1 <= domain <= 232:
         raise ValueError("Domena ROS 2: 1–232.")
-    validate_scenario(scenario, duration, outage)
+    validate_scenario(scenario, duration, outage, profile)
     if record and duration > 300:
         raise ValueError("Zapis eksperymentu maksymalnie 300 s.")
     return command + ["run", "--profile", profile, "--scenario", scenario, "--duration", str(duration),

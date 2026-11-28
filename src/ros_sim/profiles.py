@@ -3,14 +3,15 @@ from pathlib import Path
 from xml.etree import ElementTree as ET
 
 WORLD = Path(__file__).parent / "worlds" / "monitor_lab.sdf"
-PROFILES = ("basic", "navigation", "perception")
+PROFILES = ("basic", "navigation", "perception", "arm")
+from ros_sim.arm import arm_model
 ENVIRONMENTS = ("auto", "open", "room", "corridor")
 
 
 def resolve_environment(profile, environment):
     if environment not in ENVIRONMENTS:
         raise ValueError("Unknown environment")
-    return ("open" if profile == "basic" else "room") if environment == "auto" else environment
+    return ("open" if profile in ("basic", "arm") else "room") if environment == "auto" else environment
 SCAN = "/monitor_sim/scan"
 RGBD = "/monitor_sim/rgbd"
 LIDAR_FRAME = "monitor_robot/base_link/navigation_lidar"
@@ -25,7 +26,10 @@ def build_world(profile, directory, environment="auto"):
         return WORLD
     tree = ET.parse(WORLD)
     world = tree.getroot().find("world")
-    if profile != "basic":
+    if profile == "arm":
+        world.remove(world.find("model[@name='monitor_robot']"))
+        world.append(arm_model())
+    if profile in ("navigation", "perception"):
         world.append(ET.fromstring(
             '<plugin filename="gz-sim-sensors-system" name="gz::sim::systems::Sensors">'
             '<render_engine>ogre2</render_engine></plugin>'))

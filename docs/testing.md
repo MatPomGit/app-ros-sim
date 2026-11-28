@@ -43,3 +43,5 @@ Profil navigation i testy panelu: [PASS](https://github.com/MatPomGit/app-ros-si
 Podgląd: test_preview.py sprawdza wygasanie, konwersję BGR/32FC1 i endian, walidację limitów, rzeczywisty proces potomny i rozdzielenie logów. Native RGB-D sprawdza także dane odczytane przez Preview w osobnym kontekście ROS; launcher outage uruchamia --preview. Aktualne wyniki wymagają CI. Manualny odbiór przeglądarkowy pozostaje NOT_RUN.
 
 Nowe testy: niezależny wybór geometrii i sensorów, walidacja zapisu w panelu, natywny eksperyment 15 s z eksportem SQLite i manifestu przez launcher. CI sprawdza niepustą bazę i obecność topicu odometrii; nie potwierdza kompletności wszystkich sensorów, limitu rozmiaru w rzeczywistym obciążeniu ani Podmana. Nowa rewizja NOT_RUN do zakończenia CI.
+
+Manipulator: testy strukturalne SDF, kinematyki prostej i odrzucania niezgodnych scenariuszy; native_arm.py sprawdza realny JointState i osiągnięcie zadanych kątów 0.6/-0.5 rad z tolerancją 0.1 rad, oraz odczyt podglądu. CI NOT_RUN dla nowej rewizji; nie jest to niezależna weryfikacja pozycji końcówki ani walidacja dynamiki fizycznej.

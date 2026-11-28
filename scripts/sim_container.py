@@ -8,7 +8,7 @@ import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
-from ros_sim.runtime import SCENARIOS, validate_scenario
+from ros_sim.runtime import SCENARIOS, validate_scenario, scenarios_for
 from ros_sim.profiles import PROFILES, ENVIRONMENTS
 
 IMAGE = "ros-sim:local"
@@ -17,6 +17,7 @@ PRESETS = {
     "straight": "Jazda prosto: telemetria i odometria",
     "arc": "Jazda po łuku: trajektoria i orientacja",
     "outage": "Awaria: przerwanie i przywrócenie komunikacji",
+    "sweep": "Ruch manipulatora: cykliczne wychylenia przegubów",
 }
 
 
@@ -42,7 +43,7 @@ def run_isolated(engine, duration=120, domain=87, motion=False, scenario=None, o
         raise ValueError("Nieznane środowisko lub nagranie dłuższe niż 300 s.")
     if profile not in PROFILES:
         raise ValueError("Nieznany profil robota.")
-    validate_scenario("straight" if motion else (scenario or "stationary"), duration, outage_seconds)
+    validate_scenario("straight" if motion else (scenario or "stationary"), duration, outage_seconds, profile)
     if not 1 <= domain <= 232:
         raise ValueError("ROS domain must be 1..232")
     if motion and scenario:
@@ -100,8 +101,8 @@ def run_isolated(engine, duration=120, domain=87, motion=False, scenario=None, o
     return code if export_ok else 1
 
 
-def show_presets():
-    for index, name in enumerate(SCENARIOS, 1):
+def show_presets(profile=None):
+    for index, name in enumerate(scenarios_for(profile) if profile else SCENARIOS, 1):
         print(f"  {index}. {PRESETS[name]}")
 
 
@@ -120,12 +121,13 @@ def ask_number(prompt, default, minimum, maximum, read=input):
 def choose_preset(read=input, profile="basic"):
     """No engine selection, downloads or filesystem changes during the menu."""
     print("\nROS Sim | ROS 2 Jazzy + Gazebo Harmonic")
-    show_presets()
+    choices = scenarios_for(profile)
+    show_presets(profile)
     print("  0. Zakończ")
-    index = ask_number("Wybierz scenariusz", 1, 0, len(SCENARIOS), read)
+    index = ask_number("Wybierz scenariusz", 1, 0, len(choices), read)
     if index == 0:
         return None
-    scenario = SCENARIOS[index - 1]
+    scenario = choices[index - 1]
     outage = ask_number("Czas awarii (s)", 5, 1, 60, read) if scenario == "outage" else 5
     minimum = outage + 20 if scenario == "outage" else (5 if scenario != "stationary" else 1)
     duration = ask_number("Czas symulacji (s)", 120, minimum, 3600, read)
@@ -210,7 +212,7 @@ def main(argv=None):
             if args.record and args.duration > 300:
                 raise ValueError("Zapis eksperymentu maksymalnie 300 s")
             validate_scenario("straight" if args.motion else (args.scenario or "stationary"),
-                              args.duration, args.outage_seconds)
+                              args.duration, args.outage_seconds, args.profile)
             if not 1 <= args.domain <= 232:
                 raise ValueError("Domena ROS 2 musi mieścić się w zakresie 1..232")
         engine = choose_engine(args.engine)

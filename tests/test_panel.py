@@ -73,6 +73,9 @@ class PanelTests(unittest.TestCase):
             command_for("start", {"profile": "../unknown"})
         self.assertIn("navigation", command_for("start", {"profile": "navigation"}))
         self.assertIn("--record", command_for("start", {"record": True, "environment": "corridor"}))
+        self.assertIn("sweep", command_for("start", {"profile": "arm", "scenario": "sweep"}))
+        with self.assertRaises(ValueError):
+            command_for("start", {"profile": "arm", "scenario": "arc"})
         with self.assertRaises(ValueError):
             command_for("start", {"record": True, "duration": 301})
 

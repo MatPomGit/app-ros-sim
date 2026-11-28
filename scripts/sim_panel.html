@@ -35,7 +35,7 @@ pre{margin:12px 0 0;background:#101820;color:#dce7f3;border-radius:10px;padding:
 <header><div><h1>ROS Sim</h1><p>ROS 2 Jazzy · Gazebo Harmonic</p></div><div class="status" id="status" role="status">Gotowy</div></header>
 <section>
 <h2>1. Wybierz robota i scenariusz</h2>
-<label class="field">Profil robota<select id="profile"><option value="basic">Podstawowy · IMU, odometria, TF2</option><option value="navigation">Nawigacyjny · LiDAR i przeszkody</option><option value="perception">Percepcyjny · LiDAR i RGB-D</option></select></label>
+<label class="field">Profil robota<select id="profile"><option value="basic">Podstawowy · IMU, odometria, TF2</option><option value="navigation">Nawigacyjny · LiDAR i przeszkody</option><option value="perception">Percepcyjny · LiDAR i RGB-D</option><option value="arm">Manipulator · 2 przeguby</option></select></label>
 <p id="profile-hint">Lekki profil do testów komunikacji i telemetrii.</p>
 <label class="field">Środowisko<select id="environment"><option value="auto">Automatyczne (zalecane)</option><option value="open">Otwarta przestrzeń</option><option value="room">Pomieszczenie</option><option value="corridor">Korytarz</option></select></label>
 <p>Wybór środowiska nie zmienia zestawu sensorów.</p>
@@ -43,6 +43,7 @@ pre{margin:12px 0 0;background:#101820;color:#dce7f3;border-radius:10px;padding:
 <label class="choice"><input type="radio" name="scenario" value="stationary" checked><span><b>Postój robota</b><small>Sprawdź sensory, TF2 i zegar symulacji.</small></span></label>
 <label class="choice"><input type="radio" name="scenario" value="straight"><span><b>Jazda prosto</b><small>Obserwuj telemetrię i odometrię.</small></span></label>
 <label class="choice"><input type="radio" name="scenario" value="arc"><span><b>Jazda po łuku</b><small>Testuj trajektorię i orientację.</small></span></label>
+<label class="choice" hidden><input type="radio" name="scenario" value="sweep"><span><b>Ruch ramienia</b><small>Cykliczne wychylenia dwóch przegubów.</small></span></label>
 <label class="choice"><input type="radio" name="scenario" value="outage"><span><b>Awaria komunikacji</b><small>Przerwij i przywróć most ROS 2.</small></span></label>
 </fieldset>
 <div class="fields">
@@ -58,7 +59,7 @@ pre{margin:12px 0 0;background:#101820;color:#dce7f3;border-radius:10px;padding:
 <div class="actions"><button id="start" class="primary">Uruchom symulację</button><button id="stop" disabled>Zatrzymaj</button><button id="doctor">Sprawdź środowisko</button></div>
 <p class="error" id="error" role="alert"></p>
 </section>
-<section><h2>2. Podgląd sensorów</h2><p id="preview-state" role="status">Oczekiwanie na uruchomienie symulacji.</p><div class="metrics"><span>Pozycja XY: <b id="position">—</b></span><span>Orientacja: <b id="yaw">—</b></span><span>IMU z: <b id="imu">—</b></span><span>Czas symulacji: <b id="clock">—</b></span></div><div class="preview-grid"><article id="scan-card" hidden><h3>LiDAR · 0–12 m</h3><canvas id="scan" width="240" height="160" aria-label="Skan LiDAR"></canvas></article><article id="rgb-card" hidden><h3>RGB · podgląd 80 × 60</h3><canvas id="rgb" width="80" height="60" aria-label="Obraz kolorowy"></canvas></article><article id="depth-card" hidden><h3>Głębia · 0–10 m</h3><canvas id="depth" width="80" height="60" aria-label="Mapa głębi"></canvas><p>Jasne: bliżej. Czarne: brak pomiaru.</p></article></div></section>
+<section><h2>2. Podgląd sensorów</h2><p id="preview-state" role="status">Oczekiwanie na uruchomienie symulacji.</p><div class="metrics"><span id="mobile-position">Pozycja XY: <b id="position">—</b></span><span id="mobile-yaw">Orientacja: <b id="yaw">—</b></span><span id="mobile-imu">IMU z: <b id="imu">—</b></span><span>Czas symulacji: <b id="clock">—</b></span></div><div class="preview-grid"><article id="arm-card" hidden><h3>Manipulator 2R</h3><canvas id="arm" width="240" height="240" aria-label="Rzut z góry manipulatora"></canvas><p id="arm-angles">—</p><p id="arm-tip">—</p></article><article id="scan-card" hidden><h3>LiDAR · 0–12 m</h3><canvas id="scan" width="240" height="160" aria-label="Skan LiDAR"></canvas></article><article id="rgb-card" hidden><h3>RGB · podgląd 80 × 60</h3><canvas id="rgb" width="80" height="60" aria-label="Obraz kolorowy"></canvas></article><article id="depth-card" hidden><h3>Głębia · 0–10 m</h3><canvas id="depth" width="80" height="60" aria-label="Mapa głębi"></canvas><p>Jasne: bliżej. Czarne: brak pomiaru.</p></article></div></section>
 <section><h2>3. Status i komunikaty</h2><p id="description">Nie uruchomiono jeszcze żadnej operacji.</p><details id="log-details"><summary>Log techniczny</summary><pre id="log" aria-label="Log techniczny"></pre></details><div class="actions"><button id="exit">Zakończ panel</button></div></section>
 <footer>Panel lokalny. Symulacja działa w trybie headless. Zamknięcie karty nie zatrzymuje procesu; użyj przycisku Zatrzymaj lub Ctrl+C w terminalu.</footer>
 </main>
@@ -69,9 +70,15 @@ const token=document.querySelector('meta[name=panel-token]').content;
 let closed=false, busy=false, latest=null;
 function scenario(){return document.querySelector('input[name=scenario]:checked').value}
 function updateFields(){
+  const arm=$('profile').value==='arm';
+  for(const item of document.querySelectorAll('input[name=scenario]')){
+    const allowed=arm?!['straight','arc'].includes(item.value):item.value!=='sweep';
+    item.closest('label').hidden=!allowed;item.disabled=!allowed;
+    if(!allowed&&item.checked)document.querySelector('input[value=stationary][name=scenario]').checked=true;
+  }
   const s=scenario();
   $('outage-field').hidden=s!=='outage';
-  $('profile-hint').textContent=$('profile').value==='perception'?'LiDAR, obraz kolorowy i głębia 320 × 240. Większe wymagania obliczeniowe.':$('profile').value==='navigation'?'Skan 180°, środowisko z przeszkodami. Renderowanie programowe może być wolniejsze.':'Lekki profil do testów komunikacji i telemetrii.';
+  $('profile-hint').textContent=arm?'Stacjonarne ramię 2R, pomiar kątów i kinematyka prosta.':$('profile').value==='perception'?'LiDAR, obraz kolorowy i głębia 320 × 240. Większe wymagania obliczeniowe.':$('profile').value==='navigation'?'Skan 180°, środowisko z przeszkodami. Renderowanie programowe może być wolniejsze.':'Lekki profil do testów komunikacji i telemetrii.';
   $('duration').max=$('record').checked?300:3600;
   $('duration').min=s==='outage'?Number($('outage').value)+20:s==='stationary'?1:5;
 }
@@ -103,9 +110,25 @@ function drawImage(id,data,depth){
   }
   ctx.putImageData(pixels,0,0);
 }
+function drawArm(a){
+  const c=$('arm'),ctx=c.getContext('2d');clearCanvas('arm');
+  if(!a)return;
+  const x=120,y=120,k=150,q1=a[0],q2=a[1];
+  const elbow=[x+k*.35*Math.cos(q1),y-k*.35*Math.sin(q1)];
+  const tip=[x+k*a[2],y-k*a[3]];
+  ctx.strokeStyle='#40566b';ctx.beginPath();ctx.arc(x,y,k*.65,0,2*Math.PI);ctx.stroke();
+  ctx.strokeStyle='#60a5fa';ctx.lineWidth=7;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(...elbow);ctx.lineTo(...tip);ctx.stroke();
+  ctx.fillStyle='#72e0ab';for(const point of [[x,y],elbow,tip]){ctx.beginPath();ctx.arc(...point,5,0,2*Math.PI);ctx.fill()}
+}
 function renderPreview(state){
   const p=state.preview||{},profile=$('profile').value;
-  $('scan-card').hidden=profile==='basic';
+  const arm=profile==='arm';
+  $('arm-card').hidden=!arm;
+  for(const id of ['mobile-position','mobile-yaw','mobile-imu'])$(id).hidden=arm;
+  $('scan-card').hidden=profile==='basic'||arm;
+  $('arm-angles').textContent=p.arm?'q1: '+(p.arm[0]*180/Math.PI).toFixed(1)+'°, q2: '+(p.arm[1]*180/Math.PI).toFixed(1)+'°':'—';
+  $('arm-tip').textContent=p.arm?'XY końcówki: '+p.arm[2].toFixed(3)+', '+p.arm[3].toFixed(3)+' m':'—';
+  drawArm(p.arm);
   $('rgb-card').hidden=$('depth-card').hidden=profile!=='perception';
   const fmt=(n,d=2)=>Number.isFinite(n)?n.toFixed(d):'—';
   $('position').textContent=p.odom?fmt(p.odom[0])+', '+fmt(p.odom[1])+' m':'—';

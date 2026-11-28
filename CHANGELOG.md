@@ -1,5 +1,7 @@
 # Historia zmian
 
+- 2026-11-28: stacjonarny manipulator 2R, regulacja pozycji w Gazebo, JointState, kinematyka prosta, scenariusz sweep, podgląd i test natywny.
+
 - 2026-11-28: niezależne środowiska open/room/corridor, opcjonalny zapis rosbag2 z manifestem, miękkim limitem rozmiaru i eksportem z kontenera.
 
 - 2026-11-28: podgląd sensorów w panelu lokalnym, odometria, IMU, zegar, skan LiDAR i miniatury RGB-D, wygaszanie nieaktualnych próbek, ograniczony protokół stdout.

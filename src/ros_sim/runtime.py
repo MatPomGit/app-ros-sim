@@ -13,12 +13,19 @@ import sys
 import tempfile
 from ros_sim.profiles import WORLD, PROFILES, SCAN, RGBD, LIDAR_FRAME, CAMERA_FRAME, build_world, ENVIRONMENTS, resolve_environment
 from time import monotonic, sleep
+from ros_sim.arm import JOINTS, JOINT_TOPIC, LIMIT, LENGTHS
 
 ODOM = "/monitor_sim/odom"
 IMU = "/monitor_sim/imu"
 TF = "/tf"
 CLOCK = "/clock"
-SCENARIOS = ("stationary", "straight", "arc", "outage")
+MOBILE_SCENARIOS = ("stationary", "straight", "arc", "outage")
+ARM_SCENARIOS = ("stationary", "sweep", "outage")
+SCENARIOS = (*MOBILE_SCENARIOS, "sweep")
+
+
+def scenarios_for(profile):
+    return ARM_SCENARIOS if profile == "arm" else MOBILE_SCENARIOS
 BRIDGE_ARGS = [
     ODOM + "@nav_msgs/msg/Odometry[gz.msgs.Odometry",
     IMU + "@sensor_msgs/msg/Imu[gz.msgs.IMU",
@@ -34,12 +41,14 @@ def describe(profile="basic", environment="auto"):
             "ros_distro": "jazzy", "gazebo": "harmonic",
             "topics": {ODOM: "nav_msgs/msg/Odometry", IMU: "sensor_msgs/msg/Imu",
                        TF: "tf2_msgs/msg/TFMessage", CLOCK: "rosgraph_msgs/msg/Clock"},
-            "scenarios": list(SCENARIOS),
+            "scenarios": list(scenarios_for(profile)),
             "frames": {"target": "monitor_odom", "source": "monitor_base"},
             "synthetic": True, "bridge_direction": "GZ_TO_ROS",
             "profile": profile, "profiles": list(PROFILES),
             "environment": resolve_environment(profile, environment), "environments": list(ENVIRONMENTS)}
-    if profile != "basic":
+    if profile == "arm":
+        result.update(scenario="arm-lab", topics={CLOCK: "rosgraph_msgs/msg/Clock", JOINT_TOPIC: "sensor_msgs/msg/JointState"}, frames={}, joints=list(JOINTS), link_lengths_m=list(LENGTHS))
+    if profile in ("navigation", "perception"):
         result["topics"].update({SCAN: "sensor_msgs/msg/LaserScan",
                                  "/tf_static": "tf2_msgs/msg/TFMessage"})
         result["frames"]["lidar"] = LIDAR_FRAME
@@ -89,12 +98,12 @@ class Simulator:
             if self.profile != "basic" or self.environment != "open":
                 self.world_directory = tempfile.TemporaryDirectory(prefix="ros-sim-world-")
                 world = build_world(self.profile, self.world_directory.name, self.environment)
-                if not self.gui and self.profile != "basic":
+                if not self.gui and self.profile in ("navigation", "perception"):
                     flags.append("--headless-rendering")
                     self.env.setdefault("LIBGL_ALWAYS_SOFTWARE", "1")
             self.sim = self._spawn(["gz", "sim", *flags, "-r", str(world)])
             self.start_bridge()
-            if self.profile != "basic":
+            if self.profile in ("navigation", "perception"):
                 self.static_frames.append(self._static_frame(LIDAR_FRAME, 0.22, 0.1))
             if self.profile == "perception":
                 # Optical axes: z forward, x right, y down (REP-103).
@@ -110,8 +119,8 @@ class Simulator:
             raise RuntimeError("Simulator is not running")
         if self.bridge is not None:
             raise RuntimeError("Bridge already started")
-        args = list(BRIDGE_ARGS)
-        if self.profile != "basic":
+        args = [BRIDGE_ARGS[-1], JOINT_TOPIC + "@sensor_msgs/msg/JointState[gz.msgs.Model"] if self.profile == "arm" else list(BRIDGE_ARGS)
+        if self.profile in ("navigation", "perception"):
             args.append(SCAN + "@sensor_msgs/msg/LaserScan[gz.msgs.LaserScan")
         self.bridge = self._spawn(["ros2", "run", "ros_gz_bridge", "parameter_bridge", *args])
         if self.profile == "perception":
@@ -190,6 +199,8 @@ class Simulator:
 
     def move(self, speed=0.2, angular=0.0):
         """Synthetic velocity only, explicitly restricted to isolated test runtime."""
+        if self.profile == "arm":
+            raise RuntimeError("Mobile motion is unavailable for arm profile")
         if self.env.get("ROS_SIM_ISOLATED") != "1":
             raise RuntimeError("Motion scenario requires an isolated simulation environment")
         if not math.isfinite(speed) or not -0.5 <= speed <= 0.5:
@@ -202,6 +213,18 @@ class Simulator:
                        env=self.env, check=True, timeout=10,
                        stdout=sys.stderr, stderr=sys.stderr)
 
+    def move_arm(self, q1, q2):
+        if self.profile != "arm" or self.env.get("ROS_SIM_ISOLATED") != "1":
+            raise RuntimeError("Arm motion requires the isolated arm profile")
+        if not all(math.isfinite(q) and abs(q) <= LIMIT for q in (q1, q2)):
+            raise ValueError("Joint position outside limits")
+        self.check()
+        for joint, angle in zip(JOINTS, (q1, q2)):
+            subprocess.run(["gz", "topic", "-t", f"/monitor_sim/arm/{joint}/position",
+                            "-m", "gz.msgs.Double", "-p", f"data: {angle}"],
+                           env=self.env, check=True, timeout=10,
+                           stdout=sys.stderr, stderr=sys.stderr)
+
     def __enter__(self):
         return self.start()
 
@@ -209,21 +232,22 @@ class Simulator:
         self.close()
 
 
-def validate_scenario(scenario, duration, outage_seconds=5):
-    if scenario not in SCENARIOS or not 1 <= duration <= 3600:
+def validate_scenario(scenario, duration, outage_seconds=5, profile="basic"):
+    if profile not in PROFILES or scenario not in scenarios_for(profile) or not 1 <= duration <= 3600:
         raise ValueError("Invalid scenario or duration")
     if not 1 <= outage_seconds <= 60:
         raise ValueError("Outage must last 1..60 seconds")
     if scenario == "outage" and duration < outage_seconds + 20:
         raise ValueError("Outage scenario requires at least outage duration + 20 seconds")
-    if scenario in ("straight", "arc") and duration < 5:
+    if scenario in ("straight", "arc", "sweep") and duration < 5:
         raise ValueError("Motion scenario requires at least 5 seconds")
 
 
 def run_scenario(sim, scenario, duration, outage_seconds=5, should_stop=lambda: False,
                  clock=monotonic, delay=sleep, on_tick=lambda: None):
     """Use wall time for control even if the simulation clock is unavailable."""
-    validate_scenario(scenario, duration, outage_seconds)
+    arm = getattr(sim, "profile", None) == "arm"
+    validate_scenario(scenario, duration, outage_seconds, "arm" if arm else "basic")
     if scenario != "stationary" and sim.env.get("ROS_SIM_ISOLATED") != "1":
         raise RuntimeError("Motion or fault requires an isolated simulation environment")
     started = clock()
@@ -251,9 +275,14 @@ def run_scenario(sim, scenario, duration, outage_seconds=5, should_stop=lambda: 
                 event("bridge_restarted")
                 restart_at = None
                 recovered = True
-        if scenario in ("straight", "arc", "outage") and restart_at is None and now >= next_command:
-            sim.move(0.2, 0.35 if scenario == "arc" else 0.0)
-            next_command = clock() + 1
+        if restart_at is None and now >= next_command:
+            if arm and scenario == "sweep":
+                phase = (now - started) * 0.5
+                sim.move_arm(0.8 * math.sin(phase), 0.6 * math.cos(phase))
+                next_command = clock() + 0.5
+            elif not arm and scenario in ("straight", "arc", "outage"):
+                sim.move(0.2, 0.35 if scenario == "arc" else 0.0)
+                next_command = clock() + 1
         on_tick()
         delay(0.1)
     if scenario == "outage" and not recovered and not should_stop():
@@ -287,7 +316,7 @@ def main(argv=None):
         return 0
     scenario = "straight" if args.motion else args.scenario
     try:
-        validate_scenario(scenario, args.duration, args.outage_seconds)
+        validate_scenario(scenario, args.duration, args.outage_seconds, args.profile)
     except ValueError as exc:
         parser.error(str(exc))
     if args.record and args.duration > 300:

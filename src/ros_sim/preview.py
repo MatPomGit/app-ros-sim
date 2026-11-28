@@ -6,12 +6,21 @@ import struct
 from time import monotonic
 
 from ros_sim.profiles import SCAN, RGBD
+from ros_sim.arm import JOINTS, JOINT_TOPIC, forward_kinematics
 
 PREFIX = "ROS_SIM_PREVIEW "
 WIDTH, HEIGHT = 80, 60
 MAX_LINE = 48_000
 STALE_SECONDS = 3.0
-FIELDS = ("odom", "imu_z", "clock_s", "scan", "rgb", "depth")
+FIELDS = ("odom", "imu_z", "clock_s", "scan", "rgb", "depth", "arm")
+
+
+def arm_state(msg):
+    angles = dict(zip(msg.name, msg.position))
+    if not all(joint in angles and math.isfinite(angles[joint]) for joint in JOINTS):
+        return None
+    q1, q2 = (float(angles[joint]) for joint in JOINTS)
+    return [q1, q2, *forward_kinematics(q1, q2)]
 
 
 def finite(value):
@@ -84,6 +93,9 @@ def decode(line):
     odom = obj["odom"]
     if odom is not None and (not isinstance(odom, list) or len(odom) != 3 or not all(numeric(x) for x in odom)):
         raise ValueError("Invalid odometry")
+    arm = obj["arm"]
+    if arm is not None and (not isinstance(arm, list) or len(arm) != 4 or not all(numeric(x) for x in arm)):
+        raise ValueError("Invalid arm state")
     scan = obj["scan"]
     if scan is not None:
         if (not isinstance(scan, dict) or set(scan) != {"start", "step", "ranges"} or
@@ -129,7 +141,7 @@ class Preview:
         from rclpy.signals import SignalHandlerOptions
         from rclpy.qos import QoSProfile, ReliabilityPolicy
         from nav_msgs.msg import Odometry
-        from sensor_msgs.msg import Imu, LaserScan, Image
+        from sensor_msgs.msg import Imu, LaserScan, Image, JointState
         from rosgraph_msgs.msg import Clock
         self.context = Context()
         try:
@@ -143,10 +155,13 @@ class Preview:
                 def callback(msg):
                     self.latest.put(key, convert(msg))
                 self.node.create_subscription(kind, topic, callback, qos)
-            subscribe(Odometry, "/monitor_sim/odom", "odom", odometry)
-            subscribe(Imu, "/monitor_sim/imu", "imu_z", lambda m: finite(m.linear_acceleration.z))
+            if self.profile == "arm":
+                subscribe(JointState, JOINT_TOPIC, "arm", arm_state)
+            else:
+                subscribe(Odometry, "/monitor_sim/odom", "odom", odometry)
+                subscribe(Imu, "/monitor_sim/imu", "imu_z", lambda m: finite(m.linear_acceleration.z))
             subscribe(Clock, "/clock", "clock_s", lambda m: m.clock.sec + m.clock.nanosec/1e9)
-            if self.profile != "basic":
+            if self.profile in ("navigation", "perception"):
                 subscribe(LaserScan, SCAN, "scan", laser_scan)
             if self.profile == "perception":
                 subscribe(Image, RGBD + "/image", "rgb", image_thumbnail)
