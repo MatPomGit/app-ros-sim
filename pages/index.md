@@ -1,3 +1,3 @@
-# Aplikacja
+# ROS Sim
 
-Oprogramowanie w fazie rozwoju.
+Środowisko symulacji ROS 2 Jazzy i Gazebo Harmonic w fazie rozwoju.

@@ -1,0 +1,41 @@
+name: ROS 2 simulation
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  harmonic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - name: Build candidate wheel
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          python -m pip wheel --no-deps . -w /tmp/sim-wheels
+          python -m pip install --no-deps /tmp/sim-wheels/app_ros_sim-*.whl
+          cd /tmp
+          ros-sim describe
+      - name: Run isolated headless simulation
+        run: |
+          set -euo pipefail
+          base='ros@sha256:5147d3ae250ce754afd399f6bfec15b33dd4e473ca357e30432a3182031bfad6'
+          docker pull "$base"
+          printf 'FROM %s\nRUN apt-get update && apt-get install -y --no-install-recommends ros-jazzy-ros-gz-sim ros-jazzy-ros-gz-bridge ros-jazzy-tf2-ros-py python3-pip && rm -rf /var/lib/apt/lists/*\n' "$base" | docker build -t ros-sim-ci -
+          network="ros-sim-${GITHUB_RUN_ID}"
+          docker network create --internal "$network"
+          trap 'docker network rm "$network"' EXIT
+          docker run --rm --network "$network" --cap-drop ALL --security-opt no-new-privileges \
+            -v "$PWD:/workspace:ro" -v /tmp/sim-wheels:/wheels:ro \
+            -e ROS_SIM_ISOLATED=1 -e ROS_DOMAIN_ID=87 -e ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST \
+            -e GZ_PARTITION=ros_sim_ci ros-sim-ci bash -c 'source /opt/ros/jazzy/setup.bash && python3 -m pip install --no-index --no-deps --target /tmp/sim-package /wheels/app_ros_sim-*.whl && export PYTHONPATH=/tmp/sim-package:$PYTHONPATH && dpkg-query -W "ros-jazzy-gz*" "ros-jazzy-ros-gz*" && timeout 150 python3 /workspace/tests/native_sim.py'

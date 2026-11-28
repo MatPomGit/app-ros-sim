@@ -1,9 +1,10 @@
 # Macierz zgodności
 
-Dokumentuj tylko testy **rzeczywiście wykonane**. Rozdziel `SUPPORTED`, `EXPERIMENTAL`, `UNSUPPORTED`, `NOT_RUN`.
+| Środowisko | Stan |
+| --- | --- |
+| Ubuntu 24.04 / Jazzy / Harmonic headless | NOT_RUN dla app-ros-sim |
+| Gazebo GUI | NOT_RUN |
+| Fizyczne roboty | NOT_APPLICABLE dla symulatora |
+| ROS 1 | UNSUPPORTED |
 
-| Środowisko | Wersja | Test / artefakt | Status |
-| --- | --- | --- | --- |
-| REPLACE_PLATFORM | REPLACE_VERSION | brak | NOT_RUN |
-
-Uwzględnij OS, runtime, urządzenie, GPU/CPU, Unity URP/HDRP, Web i Android, jeżeli dotyczą.
+Historyczny model uzyskał PASS w [ROS Monitor](https://github.com/MatPomGit/app-ros-monitor/actions/runs/46160863248/job/141027639708). Nie jest to dowód testu nowego pakietu.

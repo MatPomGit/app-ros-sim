@@ -1,5 +1,7 @@
 # Historia zmian
 
+- 2026-11-28: pierwszy model mobilny przeniesiony ze scenariusza ROS Monitor, supervisor Python, jednokierunkowy most ROS 2, pakiet, CLI i niezależny test Harmonic/Jazzy.
+
 ## [Unreleased]
 
 - 2026-11-20: wydzielono źródła GitHub Pages w `pages/` zamiast `docs/`, wprowadzono allowlistę i wykrywanie instrukcji agentowych oraz notatek redakcyjnych. Usunięto `CONTRIBUTING.md` i powiązane odsyłacze.

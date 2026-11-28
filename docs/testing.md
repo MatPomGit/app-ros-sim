@@ -23,3 +23,7 @@ Testy wykonuj w izolowanym środowisku, z minimalnymi uprawnieniami i bez ujawni
 ## Kontrola publicznej witryny
 
 CI buduje stronę statyczną bez publikacji: `python -m mkdocs build --strict` oraz `python scripts/validate_pages.py --site-dir site`. Sprawdza zgodność kodu z bieżącym SHA `pull_request.head.sha` (lub SHA zdarzenia push); poprawny test PR nie jest testem konfiguracji GitHub Pages ani zgodą na publikację.
+
+## Testy symulatora
+
+`python -m unittest discover -s tests -p test_sim.py -v` sprawdza model, kontrakt, walidację, izolację poleceń i restart mostu. Workflow ROS 2 simulation buduje wheel, sprawdza entrypoint i uruchamia native_sim.py w kontenerze z wewnętrzną siecią. Kryterium: rzeczywiste topic IMU/odom/TF, ruch >0.05 m, co najmniej 30 wiadomości odometrii, restart mostu. Dowód historyczny modelu: [Monitor CI](https://github.com/MatPomGit/app-ros-monitor/actions/runs/46160863248/job/141027639708), SHA 75370332fbad691aa3c6b783bbca454ac1619883. Nowa aplikacja ma osobne CI, wynik NOT_RUN do zakończenia. Test nie jest walidacją sprzętu ani GUI.
