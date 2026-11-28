@@ -1,5 +1,7 @@
 # Historia zmian
 
+- 2026-11-28: podgląd sensorów w panelu lokalnym, odometria, IMU, zegar, skan LiDAR i miniatury RGB-D, wygaszanie nieaktualnych próbek, ograniczony protokół stdout.
+
 - 2026-11-28: profil percepcyjny RGB-D, CameraInfo i statyczne TF LiDAR oraz kamery, oddzielny most optyczny i natywne testy geometrii.
 
 - 2026-11-28: profile podstawowy i nawigacyjny, rzeczywisty sensor gpu_lidar Gazebo i przeszkody, automatyczna konfiguracja SDF, wybór w panelu i CLI, Mesa/EGL w obrazie, natywny test LaserScan.

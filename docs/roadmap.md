@@ -4,7 +4,7 @@
 | --- | --- |
 | 0.1.0 | Mobilny model różnicowy, IMU, odometria, TF2, CLI, headless, test restartu mostu |
 | 0.2.0 | Przypięta integracja ROS Monitor (PASS), scenariusze ruchu i awarii oraz /clock (PASS), proste menu i diagnostyka (PASS), lokalny panel (testy HTTP PASS), profile podstawowy i nawigacyjny z LiDAR (PASS) |
-| 0.3.0 | RGB-D i statyczne TF sensorów (nowy PR), środowiska, manipulator, eksperymenty i benchmarki (plan) |
+| 0.3.0 | RGB-D, statyczne TF i odczytowy podgląd sensorów (nowy PR), środowiska, manipulator, eksperymenty i benchmarki (plan) |
 | 1.0.0 | Stabilny kontrakt, zweryfikowane profile i licencja, osobny odbiór wydania |
 
 Dalsze funkcje są planowane. Nie wymagamy fizycznego robota, nie deklarujemy zgodności jego dynamiki.

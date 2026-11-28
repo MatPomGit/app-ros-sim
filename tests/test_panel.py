@@ -57,6 +57,7 @@ class PanelTests(unittest.TestCase):
                                json.dumps({"scenario": "arc", "duration": 120}), headers)
         self.assertEqual(code, 200)
         self.assertIn("arc", self.job.start.call_args.args[1])
+        self.assertIn("--preview", self.job.start.call_args.args[1])
         self.assertEqual(self.request("POST", "/api/stop", "{}", headers)[0], 200)
         self.job.stop.assert_called_once()
 

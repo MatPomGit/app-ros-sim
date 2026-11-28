@@ -37,7 +37,7 @@ def build(engine):
     subprocess.run([engine, "build", "--tag", IMAGE, str(ROOT)], check=True)
 
 
-def run_isolated(engine, duration=120, domain=87, motion=False, scenario=None, outage_seconds=5, profile="basic"):
+def run_isolated(engine, duration=120, domain=87, motion=False, scenario=None, outage_seconds=5, profile="basic", preview=False):
     if profile not in PROFILES:
         raise ValueError("Nieznany profil robota.")
     validate_scenario("straight" if motion else (scenario or "stationary"), duration, outage_seconds)
@@ -62,6 +62,8 @@ def run_isolated(engine, duration=120, domain=87, motion=False, scenario=None, o
             args.append("--motion")
         elif scenario:
             args.extend(["--scenario", scenario, "--outage-seconds", str(outage_seconds)])
+        if preview:
+            args.append("--preview")
         print(f"Uruchamianie {name} | domena ROS 2: {domain} | czas: {duration} s", flush=True)
         print(f"Topiki w drugim terminalu: {Path(engine).name} exec {name} bash -c 'source /opt/ros/jazzy/setup.bash && ros2 topic list'", flush=True)
         print("Zatrzymanie: Ctrl+C. Kontener i jego sieć zostaną usunięte.", flush=True)
@@ -156,6 +158,7 @@ def main(argv=None):
     mode.add_argument("--motion", action="store_true")
     mode.add_argument("--scenario", choices=SCENARIOS)
     run.add_argument("--outage-seconds", type=int, default=5)
+    run.add_argument("--preview", action="store_true", help="Strumień podglądu JSON")
     args = parser.parse_args(argv)
     try:
         if args.command == "gui":
@@ -192,7 +195,7 @@ def main(argv=None):
         build(engine)
         if args.command == "run":
             return run_isolated(engine, args.duration, args.domain, args.motion,
-                                args.scenario, args.outage_seconds, args.profile)
+                                args.scenario, args.outage_seconds, args.profile, args.preview)
     except (KeyboardInterrupt, EOFError):
         print("\nAnulowano.", file=sys.stderr)
         return 130

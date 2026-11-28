@@ -28,7 +28,7 @@ jobs:
           cd /tmp
           ros-sim describe
       - name: Build and run user-facing container launcher
-        run: python scripts/sim_container.py --engine docker run --duration 35 --scenario outage --outage-seconds 5
+        run: python scripts/sim_container.py --engine docker run --duration 35 --scenario outage --outage-seconds 5 --preview
       - name: Native smoke with same container image
         run: |
           set -euo pipefail

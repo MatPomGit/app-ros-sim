@@ -23,6 +23,10 @@ details{border-top:1px solid var(--border);margin-top:20px;padding-top:16px}summ
 .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:24px}button{border:1px solid var(--border);border-radius:9px;padding:11px 18px;font:inherit;font-weight:600;background:var(--panel);color:var(--ink);cursor:pointer}
 button.primary{background:var(--accent);color:white;border-color:var(--accent)}button:disabled{opacity:.45;cursor:default}
 pre{margin:12px 0 0;background:#101820;color:#dce7f3;border-radius:10px;padding:16px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto;min-height:96px;font-size:12px}
+.preview-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin-top:12px}
+.preview-grid article{min-width:0;border:1px solid var(--border);border-radius:10px;padding:12px}
+.preview-grid h3{margin:0 0 8px;font-size:15px}.preview-grid canvas{display:block;width:100%;height:auto;background:#101820;border-radius:6px;image-rendering:pixelated}
+.metrics{display:flex;flex-wrap:wrap;gap:12px 24px;font-variant-numeric:tabular-nums}
 .error{color:#d34f45;font-weight:600}footer{margin-top:20px;color:var(--muted);font-size:13px}
 [hidden]{display:none!important}@media(max-width:580px){main{padding:18px 12px}section{padding:16px}.scenarios{grid-template-columns:1fr}header{align-items:flex-start}}
 </style>
@@ -51,7 +55,8 @@ pre{margin:12px 0 0;background:#101820;color:#dce7f3;border-radius:10px;padding:
 <div class="actions"><button id="start" class="primary">Uruchom symulację</button><button id="stop" disabled>Zatrzymaj</button><button id="doctor">Sprawdź środowisko</button></div>
 <p class="error" id="error" role="alert"></p>
 </section>
-<section><h2>2. Status i komunikaty</h2><p id="description">Nie uruchomiono jeszcze żadnej operacji.</p><details id="log-details"><summary>Log techniczny</summary><pre id="log" aria-label="Log techniczny"></pre></details><div class="actions"><button id="exit">Zakończ panel</button></div></section>
+<section><h2>2. Podgląd sensorów</h2><p id="preview-state" role="status">Oczekiwanie na uruchomienie symulacji.</p><div class="metrics"><span>Pozycja XY: <b id="position">—</b></span><span>Orientacja: <b id="yaw">—</b></span><span>IMU z: <b id="imu">—</b></span><span>Czas symulacji: <b id="clock">—</b></span></div><div class="preview-grid"><article id="scan-card" hidden><h3>LiDAR · 0–12 m</h3><canvas id="scan" width="240" height="160" aria-label="Skan LiDAR"></canvas></article><article id="rgb-card" hidden><h3>RGB · podgląd 80 × 60</h3><canvas id="rgb" width="80" height="60" aria-label="Obraz kolorowy"></canvas></article><article id="depth-card" hidden><h3>Głębia · 0–10 m</h3><canvas id="depth" width="80" height="60" aria-label="Mapa głębi"></canvas><p>Jasne: bliżej. Czarne: brak pomiaru.</p></article></div></section>
+<section><h2>3. Status i komunikaty</h2><p id="description">Nie uruchomiono jeszcze żadnej operacji.</p><details id="log-details"><summary>Log techniczny</summary><pre id="log" aria-label="Log techniczny"></pre></details><div class="actions"><button id="exit">Zakończ panel</button></div></section>
 <footer>Panel lokalny. Symulacja działa w trybie headless. Zamknięcie karty nie zatrzymuje procesu; użyj przycisku Zatrzymaj lub Ctrl+C w terminalu.</footer>
 </main>
 <script nonce="__PANEL_TOKEN__">
@@ -66,8 +71,51 @@ function updateFields(){
   $('profile-hint').textContent=$('profile').value==='perception'?'LiDAR, obraz kolorowy i głębia 320 × 240. Większe wymagania obliczeniowe.':$('profile').value==='navigation'?'Skan 180°, środowisko z przeszkodami. Renderowanie programowe może być wolniejsze.':'Lekki profil do testów komunikacji i telemetrii.';
   $('duration').min=s==='outage'?Number($('outage').value)+20:s==='stationary'?1:5;
 }
+function clearCanvas(id){
+  const c=$(id);c.getContext('2d').clearRect(0,0,c.width,c.height);
+}
+function drawScan(scan){
+  const c=$('scan'),ctx=c.getContext('2d');clearCanvas('scan');
+  if(!scan)return;
+  const x=c.width/2,y=c.height-10,scale=10;
+  ctx.strokeStyle='#40566b';ctx.lineWidth=1;
+  for(const r of [3,6,9,12]){ctx.beginPath();ctx.arc(x,y,r*scale,Math.PI,2*Math.PI);ctx.stroke()}
+  ctx.fillStyle='#72e0ab';
+  scan.ranges.forEach((r,i)=>{
+    if(r===null)return;
+    const a=scan.start+i*scan.step;
+    ctx.fillRect(x-Math.sin(a)*r*scale-1,y-Math.cos(a)*r*scale-1,3,3);
+  });
+  ctx.fillStyle='#60a5fa';ctx.fillRect(x-4,y-4,8,8);
+}
+function drawImage(id,data,depth){
+  const c=$(id),ctx=c.getContext('2d');clearCanvas(id);if(!data)return;
+  const raw=atob(data),pixels=ctx.createImageData(80,60);
+  if(raw.length!==80*60*(depth?1:3))return;
+  for(let i=0;i<80*60;i++){
+    const j=i*4,k=i*(depth?1:3),v=raw.charCodeAt(k);
+    pixels.data[j]=v;pixels.data[j+1]=depth?v:raw.charCodeAt(k+1);
+    pixels.data[j+2]=depth?v:raw.charCodeAt(k+2);pixels.data[j+3]=255;
+  }
+  ctx.putImageData(pixels,0,0);
+}
+function renderPreview(state){
+  const p=state.preview||{},profile=$('profile').value;
+  $('scan-card').hidden=profile==='basic';
+  $('rgb-card').hidden=$('depth-card').hidden=profile!=='perception';
+  const fmt=(n,d=2)=>Number.isFinite(n)?n.toFixed(d):'—';
+  $('position').textContent=p.odom?fmt(p.odom[0])+', '+fmt(p.odom[1])+' m':'—';
+  $('yaw').textContent=p.odom?fmt(p.odom[2]*180/Math.PI,1)+'°':'—';
+  $('imu').textContent=Number.isFinite(p.imu_z)?fmt(p.imu_z)+' m/s²':'—';
+  $('clock').textContent=Number.isFinite(p.clock_s)?fmt(p.clock_s)+' s':'—';
+  $('preview-state').textContent=!state.active?'Podgląd nieaktywny.':
+    Object.values(p).some(v=>v!==null&&v!==undefined)?'Dane bieżące (podgląd około 1 Hz). Brakujące sygnały oznaczono jako —.':
+    'Oczekiwanie na dane lub przerwana komunikacja.';
+  drawScan(p.scan);drawImage('rgb',p.rgb,false);drawImage('depth',p.depth,true);
+}
 function render(state){
   latest=state;
+  renderPreview(state);
   const active=state.active, locked=active||busy;
   $('scenarios').disabled=locked;
   for(const id of ['profile','duration','outage','domain','engine','start','doctor','exit'])$(id).disabled=locked;
@@ -100,7 +148,7 @@ async function action(name,data={}){
   }catch(error){$('error').textContent=error.message}
   finally{busy=false;if(!closed&&latest)render(latest)}
 }
-$('profile').addEventListener('change',updateFields);
+$('profile').addEventListener('change',()=>{updateFields();if(latest)renderPreview(latest)});
 $('scenarios').addEventListener('change',updateFields);
 $('outage').addEventListener('input',updateFields);
 $('start').addEventListener('click',()=>{

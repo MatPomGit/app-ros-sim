@@ -11,8 +11,8 @@ device_validation_status: not_applicable
 pages_status: not_configured
 release_status: not_released
 source_version: 0.1.0
-next_action: verify_perception_profile_and_sensor_frames
+next_action: verify_perception_and_live_preview_exact_sha
 blockers:
-  - rgbd_and_static_tf_exact_sha_pending
+  - rgbd_static_tf_and_preview_exact_sha_pending
   - manual_browser_and_podman_acceptance_pending
   - confirm_license_and_publication_rights

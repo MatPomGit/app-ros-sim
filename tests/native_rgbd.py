@@ -12,6 +12,7 @@ from tf2_ros import Buffer, TransformListener
 
 from ros_sim.runtime import Simulator
 from ros_sim.profiles import RGBD, CAMERA_FRAME
+from ros_sim.preview import Preview, encode, decode
 
 
 def main():
@@ -27,10 +28,11 @@ def main():
         node.create_subscription(CameraInfo, RGBD + "/camera_info", info.append, qos_profile_sensor_data),
     ]
     try:
-        with Simulator(domain=87, partition="ros_sim_rgbd", profile="perception") as sim:
+        with Simulator(domain=87, partition="ros_sim_rgbd", profile="perception") as sim, Preview(87, "perception") as preview:
             deadline = monotonic() + 90
             while not (images and depths and info and buffer.can_transform("monitor_base", CAMERA_FRAME, Time())) and monotonic() < deadline:
                 sim.check()
+                preview.tick()
                 rclpy.spin_once(node, timeout_sec=0.25)
             assert images and depths and info, "RGB-D topics missing"
             rgb, depth, camera = images[-1], depths[-1], info[-1]
@@ -52,6 +54,12 @@ def main():
             assert abs(abs(tf.rotation.y) - 0.5) < 1e-6
             assert abs(abs(tf.rotation.z) - 0.5) < 1e-6
             assert abs(abs(tf.rotation.w) - 0.5) < 1e-6
+            deadline = monotonic() + 15
+            while not all(preview.latest.snapshot()[key] is not None for key in ("odom", "scan", "rgb", "depth")) and monotonic() < deadline:
+                preview.tick()
+                rclpy.spin_once(node, timeout_sec=0.1)
+            assert all(preview.latest.snapshot()[key] is not None for key in ("odom", "scan", "rgb", "depth"))
+            assert decode(encode(preview.latest.snapshot()))["rgb"]
             print(f"PASS: RGB-D 320x240, depth={value:.3f} m, camera intrinsics and optical TF")
     finally:
         node.destroy_node()

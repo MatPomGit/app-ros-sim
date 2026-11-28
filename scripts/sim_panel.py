@@ -13,6 +13,8 @@ import threading
 import webbrowser
 
 from sim_container import SCENARIOS, PROFILES, validate_scenario
+from ros_sim.preview import PREFIX, MAX_LINE, decode
+from time import monotonic
 
 LAUNCHER = Path(__file__).with_name("sim_container.py")
 PAGE = Path(__file__).with_name("sim_panel.html")
@@ -44,7 +46,7 @@ def command_for(action, options, engine=None):
         raise ValueError("Domena ROS 2: 1–232.")
     validate_scenario(scenario, duration, outage)
     return command + ["run", "--profile", profile, "--scenario", scenario, "--duration", str(duration),
-                      "--domain", str(domain), "--outage-seconds", str(outage)]
+                      "--domain", str(domain), "--outage-seconds", str(outage), "--preview"]
 
 
 class Job:
@@ -57,45 +59,81 @@ class Job:
         self.stopping = False
         self.action = None
         self.code = None
+        self.preview = None
+        self.preview_at = 0.0
 
     def snapshot(self):
         with self.lock:
             return {"active": self.process is not None, "stopping": self.stopping,
                     "action": self.action, "code": self.code,
-                    "log": "".join(self.chunks)}
+                    "log": "".join(self.chunks),
+                    "preview": self.preview if self.process is not None and
+                    monotonic() - self.preview_at <= 3.0 else None}
 
     def start(self, action, command):
         with self.lock:
             if self.process is not None:
                 raise RuntimeError("Najpierw zakończ bieżącą operację.")
-            proc = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            proc = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                     stdin=subprocess.DEVNULL, start_new_session=True)
             self.process = proc
             self.action = action
             self.code = None
             self.stopping = False
             self.chunks.clear()
+            self.preview = None
+            self.preview_at = 0.0
             self.reader = threading.Thread(target=self._collect, args=(proc,), daemon=True)
             self.reader.start()
 
-    def _collect(self, proc):
+    def _log(self, text):
+        with self.lock:
+            self.chunks.append(text[-4096:])
+
+    def _stderr(self, stream):
         import codecs
         decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
+        with stream:
+            while True:
+                data = stream.read1(4096)
+                if not data:
+                    break
+                self._log(decoder.decode(data))
+            self._log(decoder.decode(b"", final=True))
+
+    def _collect(self, proc):
+        # Keep machine frames separate from Gazebo/Docker stderr.
+        stderr_reader = threading.Thread(target=self._stderr, args=(proc.stderr,), daemon=True)
+        stderr_reader.start()
+        continuation = False
         try:
             with proc.stdout as stream:
                 while True:
-                    data = stream.read1(4096)
+                    data = stream.readline(MAX_LINE + 2)
                     if not data:
                         break
-                    with self.lock:
-                        self.chunks.append(decoder.decode(data))
-            code = proc.wait()
+                    line = data.decode("utf-8", errors="replace")
+                    complete = data.endswith(b"\n")
+                    if not continuation and complete and line.startswith(PREFIX):
+                        try:
+                            frame = decode(line.rstrip("\r\n"))
+                        except (ValueError, TypeError, OverflowError):
+                            self._log("Odrzucono niepoprawną ramkę podglądu.\n")
+                        else:
+                            with self.lock:
+                                self.preview = frame
+                                self.preview_at = monotonic()
+                    else:
+                        self._log(line)
+                    continuation = not complete
+            proc.wait()
         finally:
+            stderr_reader.join()
             with self.lock:
-                self.chunks.append(decoder.decode(b"", final=True))
                 self.code = proc.poll()
                 self.process = None
                 self.stopping = False
+                self.preview = None
 
     def stop(self):
         with self.lock:

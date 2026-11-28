@@ -1,5 +1,6 @@
 """Local simulation supervisor, independent of ROS consumers."""
 import argparse
+from contextlib import nullcontext
 import json
 import math
 import os
@@ -218,7 +219,7 @@ def validate_scenario(scenario, duration, outage_seconds=5):
 
 
 def run_scenario(sim, scenario, duration, outage_seconds=5, should_stop=lambda: False,
-                 clock=monotonic, delay=sleep):
+                 clock=monotonic, delay=sleep, on_tick=lambda: None):
     """Use wall time for control even if the simulation clock is unavailable."""
     validate_scenario(scenario, duration, outage_seconds)
     if scenario != "stationary" and sim.env.get("ROS_SIM_ISOLATED") != "1":
@@ -251,6 +252,7 @@ def run_scenario(sim, scenario, duration, outage_seconds=5, should_stop=lambda: 
         if scenario in ("straight", "arc", "outage") and restart_at is None and now >= next_command:
             sim.move(0.2, 0.35 if scenario == "arc" else 0.0)
             next_command = clock() + 1
+        on_tick()
         delay(0.1)
     if scenario == "outage" and not recovered and not should_stop():
         raise RuntimeError("Outage did not complete before deadline")
@@ -269,6 +271,7 @@ def main(argv=None):
     run.add_argument("--partition", default="ros_sim")
     run.add_argument("--duration", type=int, default=60)
     run.add_argument("--gui", action="store_true")
+    run.add_argument("--preview", action="store_true", help="Read-only local preview stream")
     mode = run.add_mutually_exclusive_group()
     mode.add_argument("--motion", action="store_true", help="Alias for straight scenario")
     mode.add_argument("--scenario", choices=SCENARIOS, default="stationary")
@@ -282,8 +285,8 @@ def main(argv=None):
         validate_scenario(scenario, args.duration, args.outage_seconds)
     except ValueError as exc:
         parser.error(str(exc))
-    if scenario != "stationary" and os.environ.get("ROS_SIM_ISOLATED") != "1":
-        parser.error("Motion and outage require isolated simulation")
+    if (scenario != "stationary" or args.preview) and os.environ.get("ROS_SIM_ISOLATED") != "1":
+        parser.error("Motion, outage and preview require isolated simulation")
     try:
         # Cooperatively stop on SIGINT/SIGTERM, including during child shutdown.
         stopped = False
@@ -293,8 +296,12 @@ def main(argv=None):
         previous = {sig: signal.signal(sig, request_stop) for sig in (signal.SIGINT, signal.SIGTERM)}
         try:
             with Simulator(args.domain, args.partition, args.gui, args.profile) as sim:
-                report = run_scenario(sim, scenario, args.duration, args.outage_seconds,
-                                      should_stop=lambda: stopped)
+                from ros_sim.preview import Preview
+                context = Preview(args.domain, args.profile) if args.preview else nullcontext(None)
+                with context as preview:
+                    report = run_scenario(sim, scenario, args.duration, args.outage_seconds,
+                                          should_stop=lambda: stopped,
+                                          on_tick=preview.tick if preview else lambda: None)
                 print(json.dumps(report), flush=True)
         finally:
             for sig, handler in previous.items():
