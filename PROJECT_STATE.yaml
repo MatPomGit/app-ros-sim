@@ -11,8 +11,10 @@ device_validation_status: not_applicable
 pages_status: not_configured
 release_status: not_released
 source_version: 0.1.0
-next_action: verify_full_suite_and_soak_then_review_release_gates
+next_action: verify_export_integrity_and_full_ci_then_acceptance
 blockers:
-  - recording_arm_and_soak_exact_sha_pending
+  - export_integrity_and_soak_exact_sha_pending
+  - independent_review_and_release_provenance_pending
+  - dependency_cve_license_audit_and_security_contact_pending
   - manual_browser_and_podman_acceptance_pending
   - confirm_license_and_publication_rights

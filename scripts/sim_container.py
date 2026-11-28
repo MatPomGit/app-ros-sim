@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from ros_sim.runtime import SCENARIOS, validate_scenario, scenarios_for
 from ros_sim.profiles import PROFILES, ENVIRONMENTS
+from ros_sim.integrity import verify_export
 
 IMAGE = "ros-sim:local"
 PRESETS = {
@@ -91,14 +92,19 @@ def run_isolated(engine, duration=120, domain=87, motion=False, scenario=None, o
             try:
                 destination.mkdir(parents=True, mode=0o700, exist_ok=False)
                 copied = subprocess.run([engine, "cp", name + ":/home/simuser/experiment/.", str(destination)], check=False)
-                export_ok = copied.returncode == 0 and (destination / "manifest.json").is_file()
-                if export_ok:
-                    print(f"Zapis eksperymentu: {destination}", flush=True)
-                    subprocess.run([engine, "rm", name], check=False)
+                if copied.returncode == 0:
+                    manifest = verify_export(destination)
+                    export_ok = True
+                    print(f"Zapis eksperymentu: {destination} | SHA-256: OK | status: {manifest.get('status')}", flush=True)
+                    if manifest.get("missing_topics"):
+                        print("Brak wiadomości: " + ", ".join(manifest["missing_topics"]), file=sys.stderr)
+                    removed = subprocess.run([engine, "rm", name], check=False)
+                    if removed.returncode:
+                        print(f"Zweryfikowana kopia istnieje, kontener {name} wymaga ręcznego sprzątania.", file=sys.stderr)
                 else:
                     print(f"Nie udało się wyeksportować zapisu. Zachowano kontener {name} do odzyskania.", file=sys.stderr)
-            except OSError as exc:
-                print(f"Błąd eksportu ({name}): {exc}", file=sys.stderr)
+            except (OSError, ValueError, TypeError) as exc:
+                print(f"Błąd eksportu ({name}): {exc}. Zachowano kontener do odzyskania.", file=sys.stderr)
         result = subprocess.run([engine, "network", "rm", network], check=False)
         if result.returncode:
             print(f"Network cleanup failed: {network}", file=sys.stderr)

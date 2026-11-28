@@ -10,8 +10,9 @@
 | Lokalny panel, testy HTTP | [PASS historyczny](https://github.com/MatPomGit/app-ros-sim/actions/runs/46169003686), SHA 8c9e04fb914ea15c35feb04d71a4fc6e5b5cfde0; manualny GUI NOT_RUN |
 | LiDAR / Mesa EGL, profil nawigacyjny | [PASS historyczny](https://github.com/MatPomGit/app-ros-sim/actions/runs/46169003685), ten sam SHA |
 | Statyczne TF i profil percepcyjny RGB-D | [PASS historyczny](https://github.com/MatPomGit/app-ros-sim/actions/runs/46173167982), SHA a1ae17b65fc9b2bc7ec11d97f5368c026d1aa5ac |
-| Środowiska i rejestracja rosbag2 | NOT_RUN dla nowej rewizji |
-| Manipulator 2R i JointState | NOT_RUN dla nowej rewizji |
+| Środowiska i rejestracja rosbag2 | [PASS historyczny](https://github.com/MatPomGit/app-ros-sim/actions/runs/46173964986), SHA 2c44e632b3882b8202b661215dab39fd352bb8bf |
+| Manipulator 2R i JointState | [PASS historyczny](https://github.com/MatPomGit/app-ros-sim/actions/runs/46174255129), SHA bb8039cfbca8423415bf7f8e630fb69b664e1aeb |
+| Integralność eksportu i pokrycie topiców | NOT_RUN dla nowej rewizji |
 | Podgląd sensorów | [PASS historyczny](https://github.com/MatPomGit/app-ros-sim/actions/runs/46173541883), SHA c242d11630b24a43dc73afe9c86fa0a5c766e744 |
 | Benchmark 90 s, perception | NOT_RUN dla nowej rewizji |
 | Podman / Fedora | NOT_RUN |

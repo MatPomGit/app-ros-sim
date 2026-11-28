@@ -2,7 +2,8 @@
 from datetime import datetime, timezone
 import json
 from pathlib import Path
-import subprocess
+import sqlite3
+from ros_sim.integrity import bag_inventory
 from time import monotonic
 
 ROOT = Path.home() / "experiment"
@@ -70,6 +71,19 @@ class Recorder:
                             ConverterOptions("", ""))
                 valid = reader.has_next()
                 del reader
+            if valid:
+                counts = dict.fromkeys(self.contract["topics"], 0)
+                for database in sorted((ROOT / "bag").glob("*.db3")):
+                    with sqlite3.connect(database.resolve().as_uri() + "?mode=ro", uri=True) as db:
+                        for name, count in db.execute(
+                            "SELECT t.name, COUNT(m.id) FROM topics t "
+                            "LEFT JOIN messages m ON m.topic_id=t.id GROUP BY t.id,t.name"
+                        ):
+                            if name in counts:
+                                counts[name] += count
+                self.metadata["message_counts"] = counts
+                self.metadata["missing_topics"] = [name for name, count in counts.items() if not count]
+                self.metadata["files"] = bag_inventory(ROOT)
             self.metadata.update(status="complete" if valid and self.report is not None and exc_type is None else "incomplete",
                                  termination="size_limit" if self.limit_reached else
                                  "operator_stop" if self.report and self.report["interrupted"] else

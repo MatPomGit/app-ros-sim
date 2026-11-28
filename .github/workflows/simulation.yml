@@ -71,6 +71,10 @@ jobs:
           manifest = json.loads(manifests[0].read_text())
           assert manifest["status"] == "complete", manifest
           assert manifest["contract"]["environment"] == "corridor"
+          from ros_sim.integrity import verify_export
+          verify_export(manifests[0].parent)
+          assert manifest["message_counts"]["/monitor_sim/odom"] > 0
+          assert not manifest["missing_topics"], manifest
           files = list((manifests[0].parent / "bag").glob("*.db3"))
           assert files
           with sqlite3.connect(files[0].resolve().as_uri() + "?mode=ro", uri=True) as db:

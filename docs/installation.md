@@ -46,3 +46,5 @@ Panel automatycznie włącza odczytowy podgląd sensorów. LiDAR i obrazy pojawi
 Manipulator wybierz jako profil arm. Panel ukrywa jazdę prosto i po łuku, udostępnia ruch ramienia oraz podgląd kątów i obliczonej końcówki. CLI: `python3 scripts/sim_container.py run --profile arm --scenario sweep --duration 60 --preview`. Zapis eksperymentu może objąć JointState i zegar. To edukacyjny model 2R, nie sterownik fizycznego manipulatora.
 
 Benchmark: `python3 scripts/sim_container.py run --profile perception --duration 120 --benchmark`. Raport JSON ROS_SIM_BENCHMARK pojawia się po zakończeniu. Można zachować stdout do pliku w build/. W trybie awarii niższa dostępność jest spodziewana; porównuj tylko identyczny profil, środowisko, scenariusz i host. Standardowy panel nie wymaga konfiguracji benchmarku.
+
+Po eksporcie sprawdź status, message_counts i missing_topics w manifest.json. Launcher automatycznie porównuje rozmiary i SHA-256 plików bag przed usunięciem kontenera. Procedura odzyskiwania: [runbook](operations/runbook.md).
