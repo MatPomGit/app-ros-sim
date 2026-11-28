@@ -5,9 +5,10 @@
 Wymagania hosta: działający Docker lub Podman, Python 3, dostęp do sieci przy pierwszym budowaniu i przestrzeń dyskowa na obraz. Nie są wymagane ROS 2, Gazebo ani pakiety Pythona aplikacji na hoście. Nie instalujemy silnika kontenerowego, nie używamy sudo i nie zmieniamy konfiguracji hosta.
 
 ```bash
-python3 scripts/sim_container.py build
-python3 scripts/sim_container.py run --duration 120 --motion
+python3 scripts/sim_container.py
 ```
+
+Menu wyświetla cztery scenariusze z opisem, domyślny czas 120 s i potwierdzenie. Niepoprawny czas jest odrzucany przed budowaniem. Rezygnacja nie tworzy obrazu ani sieci. `doctor` sprawdza dostęp do silnika i lokalny obraz bez zmian. `list` działa bez silnika. W terminalu nieinteraktywnym użyj jawnego `run`, np. `python3 scripts/sim_container.py run --scenario straight`. `build` przygotowuje sam obraz.
 
 Run buduje obraz z lokalnego źródła, wykorzystując cache, i uruchamia nieuprzywilejowany kontener z prywatną siecią wewnętrzną. Po zakończeniu usuwa własny kontener i sieć; obraz pozostaje w cache. Podman jest wybierany jako pierwszy, jeżeli dostępny; wymuś --engine docker, aby użyć Docker. CI weryfikuje Docker; Podman/Fedora pozostają do odbioru. Obraz nie jest publikowany. Pierwsze budowanie pobiera bazę i APT; kolejne może wykorzystać lokalny cache, nie jest gwarantowany pełny tryb offline po jego usunięciu.
 

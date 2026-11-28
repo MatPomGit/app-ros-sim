@@ -1,5 +1,7 @@
 # Historia zmian
 
+- 2026-11-28: interaktywne menu launchera bez parametrów, gotowe scenariusze, walidacja przed pobieraniem, diagnostyka doctor, lista i czytelne informacje o uruchomieniu; zachowana automatyzacja CLI.
+
 - 2026-11-28: scenariusze stationary/straight/arc/outage, zegar /clock, harmonogram awarii mostu i metryki 30-sekundowego testu. Integracja ROS Monitor i kontener poprzedniej rewizji PASS.
 
 - 2026-11-28: samowystarczalny obraz ROS 2/Gazebo, launcher Docker/Podman, uruchamianie bez roota, CI tego samego obrazu i testy sprzątania.

@@ -7,7 +7,16 @@ import sys
 import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+from ros_sim.runtime import SCENARIOS, validate_scenario
+
 IMAGE = "ros-sim:local"
+PRESETS = {
+    "stationary": "Postój: aktywne sensory, robot nieruchomy",
+    "straight": "Jazda prosto: telemetria i odometria",
+    "arc": "Jazda po łuku: trajektoria i orientacja",
+    "outage": "Awaria: przerwanie i przywrócenie komunikacji",
+}
 
 
 def choose_engine(name=None):
@@ -28,8 +37,11 @@ def build(engine):
 
 
 def run_isolated(engine, duration=120, domain=87, motion=False, scenario=None, outage_seconds=5):
-    if not 1 <= duration <= 3600 or not 1 <= domain <= 232:
-        raise ValueError("Invalid duration or domain")
+    validate_scenario("straight" if motion else (scenario or "stationary"), duration, outage_seconds)
+    if not 1 <= domain <= 232:
+        raise ValueError("ROS domain must be 1..232")
+    if motion and scenario:
+        raise ValueError("Choose motion or scenario, not both")
     name = "ros-sim-" + uuid.uuid4().hex[:12]
     network = name + "-net"
     subprocess.run([engine, "network", "create", "--internal", network], check=True)
@@ -45,8 +57,12 @@ def run_isolated(engine, duration=120, domain=87, motion=False, scenario=None, o
             args.append("--motion")
         elif scenario:
             args.extend(["--scenario", scenario, "--outage-seconds", str(outage_seconds)])
-        print(f"Starting {name} (isolated network {network}, ROS domain {domain})", flush=True)
-        return subprocess.run(args, check=False).returncode
+        print(f"Uruchamianie {name} | domena ROS 2: {domain} | czas: {duration} s", flush=True)
+        print(f"Topiki w drugim terminalu: {Path(engine).name} exec {name} bash -c 'source /opt/ros/jazzy/setup.bash && ros2 topic list'", flush=True)
+        print("Zatrzymanie: Ctrl+C. Kontener i jego sieć zostaną usunięte.", flush=True)
+        code = subprocess.run(args, check=False).returncode
+        print("Symulacja zakończona." if code == 0 else f"Symulacja zakończona z kodem {code}.", flush=True)
+        return code
     finally:
         # Only resources created by this invocation, never an existing user container.
         subprocess.run([engine, "stop", "--time", "35", name],
@@ -56,31 +72,116 @@ def run_isolated(engine, duration=120, domain=87, motion=False, scenario=None, o
             print(f"Network cleanup failed: {network}", file=sys.stderr)
 
 
+def show_presets():
+    for index, name in enumerate(SCENARIOS, 1):
+        print(f"  {index}. {PRESETS[name]}")
+
+
+def ask_number(prompt, default, minimum, maximum, read=input):
+    while True:
+        value = read(f"{prompt} [{default}]: ").strip()
+        try:
+            number = int(value) if value else default
+            if minimum <= number <= maximum:
+                return number
+        except ValueError:
+            pass
+        print(f"Podaj liczbę całkowitą od {minimum} do {maximum}.")
+
+
+def choose_preset(read=input):
+    """No engine selection, downloads or filesystem changes during the menu."""
+    print("\nROS Sim | ROS 2 Jazzy + Gazebo Harmonic")
+    show_presets()
+    print("  0. Zakończ")
+    index = ask_number("Wybierz scenariusz", 1, 0, len(SCENARIOS), read)
+    if index == 0:
+        return None
+    scenario = SCENARIOS[index - 1]
+    outage = ask_number("Czas awarii (s)", 5, 1, 60, read) if scenario == "outage" else 5
+    minimum = outage + 20 if scenario == "outage" else (5 if scenario != "stationary" else 1)
+    duration = ask_number("Czas symulacji (s)", 120, minimum, 3600, read)
+    print(f"\n{PRESETS[scenario]} | {duration} s | domena ROS 2: 87")
+    print("Przy pierwszym uruchomieniu zostaną pobrane zależności do obrazu kontenera.")
+    while True:
+        confirm = read("Uruchomić? [T/n]: ").strip().lower()
+        if confirm in ("", "t", "tak", "y", "yes"):
+            return duration, 87, scenario, outage
+        if confirm in ("n", "nie", "no"):
+            return None
+        print("Wybierz T (tak) lub N (nie).")
+
+
+def doctor(engine):
+    """Read-only availability check. Does not build an image or start a container."""
+    print(f"Silnik: {engine}")
+    status = subprocess.run([engine, "info"], stdout=subprocess.DEVNULL,
+                            stderr=subprocess.PIPE, text=True, check=False, timeout=15)
+    if status.returncode:
+        print("Silnik niedostępny. Sprawdź uprawnienia lub uruchom usługę.", file=sys.stderr)
+        if status.stderr:
+            print(status.stderr.strip(), file=sys.stderr)
+        return 1
+    print("Silnik kontenerowy: OK")
+    image = subprocess.run([engine, "image", "inspect", IMAGE],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                           check=False, timeout=15)
+    print("Obraz lokalny: dostępny" if image.returncode == 0 else
+          "Obraz lokalny: brak (powstanie przy pierwszym uruchomieniu)")
+    print("Gotowość symulacji potwierdza dopiero uruchomienie i test ROS 2.")
+    return 0
+
+
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description="ROS Sim: uruchamiaj gotowe symulacje ROS 2 bez instalowania ROS na hoście.")
     parser.add_argument("--engine", choices=("docker", "podman"))
-    commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("build")
-    run = commands.add_parser("run")
+    commands = parser.add_subparsers(dest="command")
+    commands.add_parser("menu", help="Interaktywny wybór scenariusza")
+    commands.add_parser("list", help="Lista gotowych scenariuszy")
+    commands.add_parser("doctor", help="Sprawdź silnik i lokalny obraz")
+    commands.add_parser("build", help="Zbuduj obraz bez uruchamiania")
+    run = commands.add_parser("run", help="Uruchom bez pytań (automatyzacja)")
     run.add_argument("--duration", type=int, default=120)
     run.add_argument("--domain", type=int, default=87)
     mode = run.add_mutually_exclusive_group()
     mode.add_argument("--motion", action="store_true")
-    mode.add_argument("--scenario", choices=("stationary", "straight", "arc", "outage"))
+    mode.add_argument("--scenario", choices=SCENARIOS)
     run.add_argument("--outage-seconds", type=int, default=5)
     args = parser.parse_args(argv)
     try:
+        if args.command == "list":
+            show_presets()
+            return 0
+        if args.command is None and not sys.stdin.isatty():
+            parser.print_help()
+            return 2
+        if args.command in (None, "menu"):
+            selected = choose_preset()
+            if selected is None:
+                return 0
+            duration, domain, scenario, outage = selected
+            engine = choose_engine(args.engine)
+            print("Przygotowywanie środowiska (cache obrazu jest używany ponownie)...", flush=True)
+            build(engine)
+            return run_isolated(engine, duration, domain, scenario=scenario, outage_seconds=outage)
+        if args.command == "run":
+            validate_scenario("straight" if args.motion else (args.scenario or "stationary"),
+                              args.duration, args.outage_seconds)
+            if not 1 <= args.domain <= 232:
+                raise ValueError("Domena ROS 2 musi mieścić się w zakresie 1..232")
         engine = choose_engine(args.engine)
-        if args.command == "run" and not (1 <= args.duration <= 3600 and 1 <= args.domain <= 232):
-            parser.error("Invalid duration or domain")
+        if args.command == "doctor":
+            return doctor(engine)
+        print("Przygotowywanie środowiska (cache obrazu jest używany ponownie)...", flush=True)
         build(engine)
         if args.command == "run":
             return run_isolated(engine, args.duration, args.domain, args.motion,
                                 args.scenario, args.outage_seconds)
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, EOFError):
+        print("\nAnulowano.", file=sys.stderr)
         return 130
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
-        print(f"ROS Sim container: {exc}", file=sys.stderr)
+        print(f"ROS Sim: {exc}", file=sys.stderr)
         return 1
     return 0
 

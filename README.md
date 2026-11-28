@@ -9,6 +9,14 @@ Pierwszy scenariusz: mobilny robot różnicowy, IMU, odometria, TF2. Model pocho
 Wymagany jest tylko działający Docker lub Podman i Python 3 do launchera. Przy pierwszym uruchomieniu aplikacja buduje lokalny obraz z ROS 2 Jazzy, Gazebo Harmonic, mostem i zależnościami; kolejne wykorzystują cache. Nie instaluje pakietów na hoście.
 
 ```bash
+python3 scripts/sim_container.py
+```
+
+Wybierz numer scenariusza, zaakceptuj czas (domyślnie 120 s) i uruchom. Domena 87, izolowana sieć i sprzątanie są automatyczne. Ctrl+C kończy symulację. `python3 scripts/sim_container.py doctor` sprawdza silnik i dostępność obrazu bez uruchamiania. `python3 scripts/sim_container.py list` pokazuje scenariusze bez wymagania Docker/Podman.
+
+Automatyzacja bez pytań:
+
+```bash
 python3 scripts/sim_container.py run --duration 120 --scenario arc
 ```
 
