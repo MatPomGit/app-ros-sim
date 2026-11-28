@@ -1,0 +1,41 @@
+name: ROS 2 simulation
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  harmonic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - name: Confirm exact revision and verify wheel
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          python -m pip wheel --no-deps . -w /tmp/sim-wheels
+          python -m pip install --no-deps /tmp/sim-wheels/app_ros_sim-*.whl
+          cd /tmp
+          ros-sim describe
+      - name: Build and run user-facing container launcher
+        run: python scripts/sim_container.py --engine docker run --duration 10 --motion
+      - name: Native smoke with same container image
+        run: |
+          set -euo pipefail
+          network="ros-sim-ci-${GITHUB_RUN_ID}"
+          docker network create --internal "$network"
+          trap 'docker network rm "$network"' EXIT
+          docker run --rm --network "$network" --cap-drop ALL --security-opt no-new-privileges \
+            -v "$PWD/tests/native_sim.py:/tmp/native_sim.py:ro" \
+            -e ROS_SIM_ISOLATED=1 -e GZ_PARTITION=ros_sim_ci ros-sim:local \
+            bash -c 'test "$(id -u)" != 0 && dpkg-query -W "ros-jazzy-gz*" "ros-jazzy-ros-gz*" && timeout 150 python3 /tmp/native_sim.py'

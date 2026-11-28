@@ -1,6 +1,3 @@
-# Zależności i łańcuch dostaw
+# Zależności
 
-Zapisz każdy runtime, SDK, manager pakietów, licencję, pakiet i przypiętą wersję/SHA/digest. Plik blokady odpowiedni do platformy jest częścią projektu produkcyjnego.
-Repozytoria prywatne i Github Packages mają odrębne reguły uwierzytelniania. Dostęp GitHub App do kodu nie oznacza automatycznego dostępu do prywatnych pakietów.
-Repozytoria nadrzędne `arc-*` powinny odczytywać zdalny HEAD każdej zależności w trybie audytu bieżącego, ale odtwarzać badanie `msc-*` na historycznie przypiętych wersjach.
-Wymagana osobna weryfikacja licencji SDK, modeli i assetów, także Unity oraz rozszerzeń natywnych.
+Kontener dostarcza ROS 2 Jazzy, Gazebo Harmonic, ros_gz_bridge, tf2_ros, Python i zainstalowany pakiet ROS Sim. Dockerfile jest kanoniczną receptą środowiska. Baza przypięta digestem, APT niezamrożone; lista zainstalowanych wersji jest w /opt/ros-sim/apt-packages.tsv. Brak zależności runtime z PyPI. Setuptools i wheel z APT służą do budowania lokalnego pakietu. Na hoście wymagany Docker lub Podman i Python 3; alternatywnie ręcznie skonfigurowane środowisko natywne. Licencje i prawo do dystrybucji obrazu pozostają do audytu.

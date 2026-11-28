@@ -1,5 +1,3 @@
-# Odbiorcy i zależności
+# Konsumenci
 
-Wymień znane repozytoria `msc-*`, `app-*` i `lib-*`, które rzeczywiście wykorzystują komponent.
-Dla każdego zapisz `repository`, `version/tag/SHA`, rodzaj integracji, kontrakt i plan migracji.
-Nie wpisuj fikcyjnych odbiorców dla spełnienia szablonu. Brak odbiorcy jest zgodnym statusem projektu rozwojowego.
+ROS Monitor jest planowanym pierwszym konsumentem. Migracja z jego PR #3 nastąpi po PASS CI niezależnej aplikacji i ponownym teście konsumenckim. alf-vis i robo-vision mogą skorzystać ze standardowych topiców po odrębnej integracji. Nie deklarujemy wykonanych testów tych konsumentów.

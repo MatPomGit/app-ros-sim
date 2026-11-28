@@ -1,22 +1,16 @@
-# Architektura aplikacji
+# Architektura ROS Sim
 
-**Stan: SCAFFOLD / NOT_DEFINED.** Szablon nie zawiera gotowego produktu. Referencyjne CLI generuje dane syntetyczne i nie jest adapterem sprzętowym.
+```text
+ros-sim CLI / Python Supervisor
+  | Gazebo Harmonic (model SDF, fizyka)
+  | Gazebo Transport (syntetyczne sensory)
+  | ros_gz_bridge (tylko GZ -> ROS)
+  v
+ROS 2 Jazzy / DDS -> niezależne aplikacje
+```
 
-## Kontekst i cel
+ROS Sim posiada modele, uruchamianie i cykl życia procesów. Nie zawiera kodu lib-ros, ROS Monitor ani aplikacji sterujących. Konsumenci korzystają ze standardowych komunikatów i wersjonowanej konfiguracji. Jednokierunkowy most nie przyjmuje cmd_vel z ROS. Supervisor ogranicza czas symulacji, zamyka własne grupy procesów i umożliwia kontrolowany restart mostu. Tryb GUI oznacza okno Gazebo, nie własny panel. CI headless używa wewnętrznej sieci kontenera; w użyciu lokalnym domena DDS i LOCALHOST nie są granicą bezpieczeństwa.
 
-Po utworzeniu `app-*` opisz rzeczywistego użytkownika, najważniejszy przypadek użycia, ograniczenia systemu i odpowiedzialność repozytorium. Zapisz konkretne systemy zewnętrzne i interfejsy tylko po ich wdrożeniu lub jednoznacznie oznacz je jako planowane.
+[Komponenty](docs/architecture/components.md) | [Przepływ danych](docs/architecture/data-flow.md) | [Zagrożenia](docs/security/threat-model.md).
 
-## Kanoniczne granice
-
-- **Source of truth:** to repozytorium posiada kod aplikacji i publiczne kontrakty.
-- **Upstream:** zależności muszą mieć wersjonowane wydania, lockfile lub przypięty SHA/digest, w zakresie obsługiwanym przez dany ekosystem.
-- **Downstream:** `msc-*` i inne odbiorniki korzystają ze stabilnego wydania lub ustalonego SHA, a nie z kopii źródła.
-- **Moduły:** adaptery sprzętowe, UI/rendering, I/O i logika domenowa są rozdzielane, gdy powstają takie komponenty.
-- **Dane:** eksport jest wersjonowany przez [contracts/events.schema.json](contracts/events.schema.json), a faktyczne przepływy wymagają oceny prywatności.
-- **Odtwarzalność:** dokumentuj środowisko, konfigurację, jednostki, zależności oraz wynik rzeczywistych testów.
-
-## Dokumentacja powiązana
-
-Szczegółowe źródła prawdy: [komponenty](docs/architecture/components.md), [przepływy danych](docs/architecture/data-flow.md), [topologia](docs/architecture/deployment.md), [model zagrożeń](docs/security/threat-model.md) i [ADR](docs/adr/README.md). Właściciel kontraktu i decyzje nie powinny być powielane w wielu dokumentach.
-
-**Przy pierwszej implementacji:** zastąp stan `NOT_DEFINED` diagramem aktualnych granic (np. C4 Context/Container), opisz rzeczywiste komponenty i ich źródła, wskaż kontrakty i testy. Nie przedstawiaj planu jako działającego środowiska. Zmiany architektury i dokumentacji wprowadzaj w tym samym PR. Limity: [standard dokumentacji](docs/documentation.md).
+Dockerfile dostarcza kompletny runtime w obrazie lokalnym. scripts/sim_container.py buduje go na żądanie i zarządza wyłącznie własną siecią/kontenerem. Uruchomienie headless w izolacji jest domyślne; natywny tryb pozostaje osobną opcją.
