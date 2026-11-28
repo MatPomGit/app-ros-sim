@@ -1,5 +1,9 @@
 # Historia zmian
 
+## 1.0.0-rc.1 (kandydat, nie wydano)
+
+- 2026-11-28: zamrożenie zakresu, spójne metadane wersji, test archiwum źródłowego i wheel, inwentarz zależności oraz kryteria odbioru lokalnego.
+
 - 2026-11-28: kontrola integralności eksportu SHA-256, liczby wiadomości i brakujących topiców, testy negatywne oraz rzeczywisty runbook.
 
 - 2026-11-28: benchmark zasobów cgroup v2, dostępności sensorów i RTF, test 90 s profilu perception oraz deterministyczne testy liczników.

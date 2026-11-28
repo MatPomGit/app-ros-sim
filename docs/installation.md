@@ -48,3 +48,5 @@ Manipulator wybierz jako profil arm. Panel ukrywa jazdę prosto i po łuku, udos
 Benchmark: `python3 scripts/sim_container.py run --profile perception --duration 120 --benchmark`. Raport JSON ROS_SIM_BENCHMARK pojawia się po zakończeniu. Można zachować stdout do pliku w build/. W trybie awarii niższa dostępność jest spodziewana; porównuj tylko identyczny profil, środowisko, scenariusz i host. Standardowy panel nie wymaga konfiguracji benchmarku.
 
 Po eksporcie sprawdź status, message_counts i missing_topics w manifest.json. Launcher automatycznie porównuje rozmiary i SHA-256 plików bag przed usunięciem kontenera. Procedura odzyskiwania: [runbook](operations/runbook.md).
+
+Kandydat 1.0.0-rc.1: wspierany zakres podlegający odbiorowi to Linux, Python >=3.11, Docker z dostępem do silnika. Podman jest zaimplementowany, ale niezweryfikowany na Fedorze. Przed pierwszym stabilnym wydaniem wykonaj procedurę z [listy odbioru](release-readiness.md). Instalacja nie wymaga fizycznego robota.

@@ -27,8 +27,30 @@ jobs:
           python -m pip install --no-deps /tmp/sim-wheels/app_ros_sim-*.whl
           cd /tmp
           ros-sim describe
+          python -c 'from importlib.metadata import version; from ros_sim import __version__; from packaging.version import Version; assert Version(version("app-ros-sim")) == Version(__version__) == Version("1.0.0-rc.1")'
+      - name: Verify source distribution and exact archive identity
+        run: |
+          set -euo pipefail
+          version=$(python -c 'import json; print(json.load(open("config/component.json"))["version"])')
+          git archive --format=tar --prefix=ros-sim/ HEAD | gzip -n > "/tmp/ros-sim-${version}.tar.gz"
+          sha256sum "/tmp/ros-sim-${version}.tar.gz" /tmp/sim-wheels/app_ros_sim-*.whl
+          mkdir /tmp/ros-sim-dist
+          tar -xzf "/tmp/ros-sim-${version}.tar.gz" -C /tmp/ros-sim-dist
+          cd /tmp/ros-sim-dist/ros-sim
+          python scripts/sim_container.py list
+          python scripts/sim_container.py --help
+          python -m unittest discover -s tests -p test_candidate_version.py -v
+          test -f Dockerfile && test -f scripts/sim_panel.html && test -f src/ros_sim/worlds/monitor_lab.sdf
       - name: Build and run user-facing container launcher
         run: python scripts/sim_container.py --engine docker run --duration 35 --scenario outage --outage-seconds 5 --preview
+      - name: Record actual image dependency inventory
+        run: |
+          set -euo pipefail
+          docker image inspect ros-sim:local --format '{{.Id}}'
+          docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges ros-sim:local cat /opt/ros-sim/apt-packages.tsv > /tmp/ros-sim-apt-packages.tsv
+          test -s /tmp/ros-sim-apt-packages.tsv
+          sha256sum /tmp/ros-sim-apt-packages.tsv
+          cat /tmp/ros-sim-apt-packages.tsv
       - name: Native smoke with same container image
         run: |
           set -euo pipefail

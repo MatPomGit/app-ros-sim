@@ -14,7 +14,8 @@
 | Manipulator 2R i JointState | [PASS historyczny](https://github.com/MatPomGit/app-ros-sim/actions/runs/46174255129), SHA bb8039cfbca8423415bf7f8e630fb69b664e1aeb |
 | Integralność eksportu i pokrycie topiców | NOT_RUN dla nowej rewizji |
 | Podgląd sensorów | [PASS historyczny](https://github.com/MatPomGit/app-ros-sim/actions/runs/46173541883), SHA c242d11630b24a43dc73afe9c86fa0a5c766e744 |
-| Benchmark 90 s, perception | NOT_RUN dla nowej rewizji |
+| Benchmark 90 s, perception | [PASS historyczny](https://github.com/MatPomGit/app-ros-sim/actions/runs/46174442797/job/141069856974), SHA 71af0941cca3a1f5e7f465554387d7b3140bb8ce |
+| Kandydat 1.0.0-rc.1 | NOT_RUN do zakończenia CI jego dokładnego SHA |
 | Podman / Fedora | NOT_RUN |
 | Gazebo GUI | NOT_RUN |
 | Fizyczne roboty | NOT_APPLICABLE dla symulatora |

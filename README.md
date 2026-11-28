@@ -1,12 +1,12 @@
 # ROS Sim
 
-Uniwersalne środowisko symulacyjne ROS 2 dla niezależnych aplikacji robotycznych i testów integracyjnych. Wersja 0.1.0 w rozwoju, bez wydania.
+Uniwersalne środowisko symulacyjne ROS 2 dla niezależnych aplikacji robotycznych i testów integracyjnych. Kandydat 1.0.0-rc.1 w rozwoju, bez opublikowanego wydania.
 
 Pierwszy scenariusz: mobilny robot różnicowy, IMU, odometria, TF2. Model pochodzi z walidowanego scenariusza [ROS Monitor](https://github.com/MatPomGit/app-ros-monitor/pull/3); model jest teraz utrzymywany wyłącznie w ROS Sim. Nie wymaga fizycznego robota ani lib-ros.
 
 ## Uruchomienie w kontenerze (zalecane)
 
-Wymagany jest tylko działający Docker lub Podman i Python 3 do launchera. Przy pierwszym uruchomieniu aplikacja buduje lokalny obraz z ROS 2 Jazzy, Gazebo Harmonic, mostem i zależnościami; kolejne wykorzystują cache. Nie instaluje pakietów na hoście.
+Wymagany jest działający Docker lub Podman oraz Python 3.11 lub nowszy do launchera. Zweryfikowany jest Docker na Linux; Podman/Fedora wymaga jeszcze odbioru. Przy pierwszym uruchomieniu aplikacja buduje lokalny obraz z ROS 2 Jazzy, Gazebo Harmonic, mostem i zależnościami; kolejne wykorzystują cache. Nie instaluje pakietów na hoście.
 
 ```bash
 python3 scripts/sim_container.py gui
@@ -41,4 +41,4 @@ ros-sim run --domain 87 --duration 120
 
 Szczegóły w [instalacji](docs/installation.md). Dodaj `--gui` dla okna Gazebo. Konsument uruchomiony na tym samym hoście musi użyć domeny 87. Tryb ruchu `--motion` dostępny wyłącznie w jawnie izolowanym środowisku testowym; nie łączy się z rzeczywistym robotem.
 
-[Odzyskiwanie i diagnostyka](docs/operations/runbook.md) | [Kontrakty](docs/contracts.md) | [Architektura](ARCHITECTURE.md) | [Testy](docs/testing.md) | [Plan](docs/roadmap.md).
+[Status kandydata](docs/release-readiness.md) | [Odzyskiwanie i diagnostyka](docs/operations/runbook.md) | [Kontrakty](docs/contracts.md) | [Architektura](ARCHITECTURE.md) | [Testy](docs/testing.md) | [Plan](docs/roadmap.md).

@@ -1,16 +1,24 @@
-# Gotowość do wydania
+# Gotowość do wydania 1.0.0-rc.1
 
-Decyzja: HOLD. Zakres funkcjonalny pierwszego wydania zamrożony: cztery profile, trzy geometrie, scenariusze, lokalny panel, zapis eksperymentów i benchmark. Przyszłe funkcje poza zakresem. Bieżące metadane 0.1.0 development, nie tag ani wydanie.
+Status: HOLD. To wersja źródłowa kandydata w PR, nie opublikowany release. Zakres zamrożony: cztery profile, trzy geometrie, scenariusze, panel lokalny, zapis rosbag2 i benchmark. Dalsze modele, MoveIt i renderowanie 3D w przeglądarce nie są warunkami wydania.
 
 | Bramka | Stan |
 | --- | --- |
-| Testy funkcjonalne Docker, odometrii, LiDAR, RGB-D, zapisu, manipulatora | PASS historyczny, SHA bb8039cfbca8423415bf7f8e630fb69b664e1aeb, run 46174255129 |
-| CI najnowszego SHA, soak i integralność eksportu | NOT_RUN do zakończenia |
-| Ręczny pełny cykl panelu i Podman/Fedora | NOT_RUN |
-| Audyt CVE oraz licencji aplikacji i obrazu | NOT_RUN; LICENSE UNDECIDED |
-| Prywatny kanał bezpieczeństwa | CONTACT_NOT_CONFIGURED |
+| Testy funkcjonalne czterech profili i zapis | [PASS historyczny](https://github.com/MatPomGit/app-ros-sim/actions/runs/46174255129), SHA bb8039cfbca8423415bf7f8e630fb69b664e1aeb |
+| 90 s perception, 77 świeżych punktów na każdy sygnał, RTF 0.996, CPU 0.690 rdzenia, szczyt pamięci cgroup 612818944 B, gotowość 3.083 s | [PASS historyczny](https://github.com/MatPomGit/app-ros-sim/actions/runs/46174442797/job/141069856974), SHA 71af0941cca3a1f5e7f465554387d7b3140bb8ce |
+| Integralność eksportu i CI wersji kandydującej | NOT_RUN dla exact SHA kandydata do zakończenia CI |
+| Archiwum źródłowe, wheel, wersje i sumy | test w CI kandydata; nie opublikowano artefaktu |
+| Docker/Linux | PASS historyczny; Fedora/Podman i manualny panel NOT_RUN |
+| Audyt CVE, prawa do dystrybucji | NOT_RUN; LICENSE UNDECIDED |
+| Prywatny kontakt bezpieczeństwa | CONTACT_NOT_CONFIGURED |
 | Niezależna recenzja R2 i zgoda merge | PENDING |
-| Finalny artefakt i atestacja pochodzenia | PROVENANCE_UNVERIFIED |
-| Decyzja o wersji, dystrybucji i publikacji | PENDING |
+| Egzekwowanie ochrony main i pochodzenie artefaktu | GATE_UNENFORCED/PROVENANCE_UNVERIFIED do czasu potwierdzenia |
+| Zgoda na publikację | PENDING |
 
-Nie zmieniamy config/release-gate.json bez dowodów. Po zielonym CI: recenzja, odbiór lokalny, audyt zależności/licencji, wybór wersji kandydata i osobny przebieg na finalnym SHA. Fizyczny robot nie jest wymagany dla symulatora. Obsługa Podmana nie jest obietnicą zgodności z każdą Fedorą.
+## Odbiór lokalny
+
+Na Linux, w katalogu dokładnej rewizji kandydata: `python3 scripts/sim_container.py doctor`, następnie `python3 scripts/sim_container.py gui`. W panelu wybierz percepcyjny, pomieszczenie, postój, 30 s i zapis eksperymentu. Sprawdź obrazy i skan, zakończenie, manifest z SHA-256, brakujące topiki i brak pozostawionych kontenerów. Powtórz z manipulatorem i scenariuszem ruchu ramienia. Następnie uruchom scenariusz awarii 35 s i sprawdź wygaszenie/przywrócenie podglądu oraz przycisk Zatrzymaj. Jeśli chcesz wspierać Podman/Fedora, powtórz na tym środowisku. Nie wymaga fizycznego robota.
+
+## Przed publikacją
+
+Niezależna recenzja, potwierdzona ochrona gałęzi, decyzja licencyjna i prywatny kanał bezpieczeństwa, skan CVE rzeczywistego obrazu, potwierdzenie praw do dystrybucji, osobna zgoda właściciela, zweryfikowany artefakt i atestacja pochodzenia. Nie zmieniamy config/release-gate.json bez dowodów. 1.0.0-rc.1 nie jest automatycznie gotowy do publikacji. Po odbiorze stabilna wersja 1.0.0 wymaga odrębnego exact-SHA CI.

@@ -4,7 +4,7 @@
   "type": "app",
   "component_id": "app-ros-sim",
   "display_name": "ROS Sim",
-  "version": "0.1.0",
+  "version": "1.0.0-rc.1",
   "release_status": "development",
   "owner": "MatPomGit",
   "license_spdx": "UNDECIDED",

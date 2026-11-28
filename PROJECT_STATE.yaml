@@ -10,10 +10,10 @@ evidence_status: not_run
 device_validation_status: not_applicable
 pages_status: not_configured
 release_status: not_released
-source_version: 0.1.0
-next_action: verify_export_integrity_and_full_ci_then_acceptance
+source_version: 1.0.0-rc.1
+next_action: accept_candidate_after_exact_sha_ci_and_independent_review
 blockers:
-  - export_integrity_and_soak_exact_sha_pending
+  - candidate_exact_sha_ci_and_artifact_verification_pending
   - independent_review_and_release_provenance_pending
   - dependency_cve_license_audit_and_security_contact_pending
   - manual_browser_and_podman_acceptance_pending
