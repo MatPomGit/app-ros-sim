@@ -1,0 +1,8 @@
+**
+!Dockerfile
+!pyproject.toml
+!src/
+!src/ros_sim/
+!src/ros_sim/**
+**/__pycache__/
+**/*.pyc

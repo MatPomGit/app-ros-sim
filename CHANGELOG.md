@@ -1,5 +1,7 @@
 # Historia zmian
 
+- 2026-11-28: samowystarczalny obraz ROS 2/Gazebo, launcher Docker/Podman, uruchamianie bez roota, CI tego samego obrazu i testy sprzątania.
+
 - 2026-11-28: pierwszy model mobilny przeniesiony ze scenariusza ROS Monitor, supervisor Python, jednokierunkowy most ROS 2, pakiet, CLI i niezależny test Harmonic/Jazzy.
 
 ## [Unreleased]

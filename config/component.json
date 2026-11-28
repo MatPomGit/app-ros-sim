@@ -22,10 +22,12 @@
   "equipment_refs": [],
   "hardware_required": false,
   "data_classification": "synthetic simulation telemetry",
-  "network_egress": "local Gazebo Transport and ROS 2 DDS; CI isolated internal network",
+  "network_egress": "local Gazebo Transport and ROS 2 DDS; default container internal network; build downloads dependencies",
   "repository_url": "https://github.com/MatPomGit/app-ros-sim",
   "documentation_url": "https://github.com/MatPomGit/app-ros-sim#readme",
-  "dependency_lockfiles": [],
+  "dependency_lockfiles": [
+    "Dockerfile"
+  ],
   "consumers": [],
   "related_msc_repositories": []
 }
