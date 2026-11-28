@@ -137,6 +137,8 @@ def main(argv=None):
     parser.add_argument("--engine", choices=("docker", "podman"))
     commands = parser.add_subparsers(dest="command")
     commands.add_parser("menu", help="Interaktywny wybór scenariusza")
+    panel = commands.add_parser("gui", help="Lokalny panel graficzny w przeglądarce")
+    panel.add_argument("--no-browser", action="store_true")
     commands.add_parser("list", help="Lista gotowych scenariuszy")
     commands.add_parser("doctor", help="Sprawdź silnik i lokalny obraz")
     commands.add_parser("build", help="Zbuduj obraz bez uruchamiania")
@@ -149,6 +151,12 @@ def main(argv=None):
     run.add_argument("--outage-seconds", type=int, default=5)
     args = parser.parse_args(argv)
     try:
+        if args.command == "gui":
+            from sim_panel import main as panel_main
+            flags = ["--engine", args.engine] if args.engine else []
+            if args.no_browser:
+                flags.append("--no-browser")
+            return panel_main(flags)
         if args.command == "list":
             show_presets()
             return 0

@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ROS Sim</title>
+<meta name="panel-token" content="__PANEL_TOKEN__">
+<style nonce="__PANEL_TOKEN__">
+:root{color-scheme:light dark;--bg:#eef2f6;--panel:#fff;--ink:#17263a;--muted:#52647a;--border:#d7dfe8;--accent:#165da5}
+@media(prefers-color-scheme:dark){:root{--bg:#101821;--panel:#182432;--ink:#edf4fc;--muted:#a9bbcd;--border:#344658;--accent:#448ed9}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:980px;margin:0 auto;padding:32px 20px}header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+h1{font-size:30px;margin:0}h2{font-size:19px;margin:0 0 16px}p{margin:8px 0;color:var(--muted)}
+section{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:24px;margin-top:20px}
+.status{border:1px solid var(--border);border-radius:20px;padding:6px 12px;font-size:13px;font-weight:600;white-space:nowrap}
+.scenarios{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;border:0;padding:0;margin:0}
+.choice{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--border);border-radius:12px;padding:15px;cursor:pointer}
+.choice:has(input:checked){outline:2px solid var(--accent);outline-offset:-2px}
+.choice b,.choice small{display:block}.choice small{color:var(--muted);margin-top:5px}
+.fields{display:flex;gap:16px;flex-wrap:wrap;margin-top:20px}label.field{display:flex;flex-direction:column;gap:6px;min-width:140px}
+input[type=number],select{border:1px solid var(--border);border-radius:8px;padding:10px;background:var(--panel);color:var(--ink);font:inherit;width:100%}
+details{border-top:1px solid var(--border);margin-top:20px;padding-top:16px}summary{cursor:pointer;color:var(--muted)}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:24px}button{border:1px solid var(--border);border-radius:9px;padding:11px 18px;font:inherit;font-weight:600;background:var(--panel);color:var(--ink);cursor:pointer}
+button.primary{background:var(--accent);color:white;border-color:var(--accent)}button:disabled{opacity:.45;cursor:default}
+pre{margin:12px 0 0;background:#101820;color:#dce7f3;border-radius:10px;padding:16px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto;min-height:96px;font-size:12px}
+.error{color:#d34f45;font-weight:600}footer{margin-top:20px;color:var(--muted);font-size:13px}
+[hidden]{display:none!important}@media(max-width:580px){main{padding:18px 12px}section{padding:16px}.scenarios{grid-template-columns:1fr}header{align-items:flex-start}}
+</style>
+</head>
+<body><main>
+<header><div><h1>ROS Sim</h1><p>ROS 2 Jazzy · Gazebo Harmonic</p></div><div class="status" id="status" role="status">Gotowy</div></header>
+<section>
+<h2>1. Wybierz scenariusz</h2>
+<fieldset id="scenarios" class="scenarios">
+<label class="choice"><input type="radio" name="scenario" value="stationary" checked><span><b>Postój robota</b><small>Sprawdź sensory, TF2 i zegar symulacji.</small></span></label>
+<label class="choice"><input type="radio" name="scenario" value="straight"><span><b>Jazda prosto</b><small>Obserwuj telemetrię i odometrię.</small></span></label>
+<label class="choice"><input type="radio" name="scenario" value="arc"><span><b>Jazda po łuku</b><small>Testuj trajektorię i orientację.</small></span></label>
+<label class="choice"><input type="radio" name="scenario" value="outage"><span><b>Awaria komunikacji</b><small>Przerwij i przywróć most ROS 2.</small></span></label>
+</fieldset>
+<div class="fields">
+<label class="field">Czas symulacji (s)<input id="duration" type="number" min="1" max="3600" value="120" required></label>
+<label id="outage-field" class="field" hidden>Czas awarii (s)<input id="outage" type="number" min="1" max="60" value="5" required></label>
+</div>
+<details><summary>Ustawienia zaawansowane</summary><div class="fields">
+<label class="field">Domena ROS 2<input id="domain" type="number" min="1" max="232" value="87" required></label>
+<label class="field">Silnik kontenerowy<select id="engine"><option value="">Automatyczny</option><option>docker</option><option>podman</option></select></label>
+</div><p>Symulacja działa w odrębnej sieci kontenerowej. Nie publikuje komend do rzeczywistych robotów.</p></details>
+<p>Przy pierwszym uruchomieniu zostaną pobrane zależności. Kolejne używają pamięci podręcznej obrazu.</p>
+<div class="actions"><button id="start" class="primary">Uruchom symulację</button><button id="stop" disabled>Zatrzymaj</button><button id="doctor">Sprawdź środowisko</button></div>
+<p class="error" id="error" role="alert"></p>
+</section>
+<section><h2>2. Status i komunikaty</h2><p id="description">Nie uruchomiono jeszcze żadnej operacji.</p><details id="log-details"><summary>Log techniczny</summary><pre id="log" aria-label="Log techniczny"></pre></details><div class="actions"><button id="exit">Zakończ panel</button></div></section>
+<footer>Panel lokalny. Symulacja działa w trybie headless. Zamknięcie karty nie zatrzymuje procesu; użyj przycisku Zatrzymaj lub Ctrl+C w terminalu.</footer>
+</main>
+<script nonce="__PANEL_TOKEN__">
+"use strict";
+const $=id=>document.getElementById(id);
+const token=document.querySelector('meta[name=panel-token]').content;
+let closed=false, busy=false, latest=null;
+function scenario(){return document.querySelector('input[name=scenario]:checked').value}
+function updateFields(){
+  const s=scenario();
+  $('outage-field').hidden=s!=='outage';
+  $('duration').min=s==='outage'?Number($('outage').value)+20:s==='stationary'?1:5;
+}
+function render(state){
+  latest=state;
+  const active=state.active, locked=active||busy;
+  $('scenarios').disabled=locked;
+  for(const id of ['duration','outage','domain','engine','start','doctor','exit'])$(id).disabled=locked;
+  $('stop').disabled=!active||state.stopping||busy;
+  $('status').textContent=state.stopping?'Zatrzymywanie':active?'W trakcie':state.code===null?'Gotowy':state.code===0?'Zakończono':state.code===130?'Anulowano':'Błąd';
+  $('description').textContent=state.stopping?'Trwa bezpieczne kończenie procesu.':active?
+    'Uruchomiono proces '+(state.action==='doctor'?'diagnostyki.':'przygotowania lub symulacji. Szczegóły w logu.'):
+    state.code===null?'Nie uruchomiono jeszcze żadnej operacji.':state.code===0?'Operacja zakończona pomyślnie.':state.code===130?'Operacja anulowana.':'Sprawdź log. Kod zakończenia: '+state.code;
+  const log=$('log'), stick=log.scrollHeight-log.scrollTop-log.clientHeight<30;
+  log.textContent=state.log;
+  if(stick)log.scrollTop=log.scrollHeight;
+  if(!active&&state.code!==null&&state.code!==0&&state.code!==130)$('log-details').open=true;
+}
+async function request(path,data){
+  const options={headers:{'X-ROS-Sim-Token':token}};
+  if(data!==undefined){options.method='POST';options.headers['Content-Type']='application/json';options.body=JSON.stringify(data)}
+  const response=await fetch(path,options);
+  const state=await response.json();
+  if(!response.ok)throw Error(state.error||'Błąd połączenia');
+  return state;
+}
+async function action(name,data={}){
+  if(closed||busy)return;
+  busy=true;$('error').textContent='';
+  if(latest)render(latest);
+  try{
+    const state=await request('/api/'+name,data);
+    if(name==='exit'){closed=true;$('status').textContent='Zamknięto';$('description').textContent='Możesz zamknąć tę kartę.';return}
+    render(state);
+  }catch(error){$('error').textContent=error.message}
+  finally{busy=false;if(!closed&&latest)render(latest)}
+}
+$('scenarios').addEventListener('change',updateFields);
+$('outage').addEventListener('input',updateFields);
+$('start').addEventListener('click',()=>{
+  updateFields();
+  for(const id of ['duration','domain',...(scenario()==='outage'?['outage']:[])])
+    if(!$(id).reportValidity())return;
+  action('start',{scenario:scenario(),duration:Number($('duration').value),domain:Number($('domain').value),outage:scenario()==='outage'?Number($('outage').value):5,engine:$('engine').value});
+});
+$('stop').addEventListener('click',()=>action('stop'));
+$('doctor').addEventListener('click',()=>action('doctor',{engine:$('engine').value}));
+$('exit').addEventListener('click',()=>action('exit'));
+async function refresh(){
+  if(closed)return;
+  if(!busy)try{const state=await request('/api/state');if(!busy&&!closed)render(state)}catch(error){$('error').textContent='Panel niedostępny: '+error.message}
+  if(!closed)setTimeout(refresh,1000);
+}
+updateFields();refresh();
+</script></body></html>
