@@ -12,7 +12,7 @@ import sys
 import threading
 import webbrowser
 
-from sim_container import SCENARIOS, validate_scenario
+from sim_container import SCENARIOS, PROFILES, validate_scenario
 
 LAUNCHER = Path(__file__).with_name("sim_container.py")
 PAGE = Path(__file__).with_name("sim_panel.html")
@@ -31,6 +31,9 @@ def command_for(action, options, engine=None):
         return command + ["doctor"]
     if action != "start":
         raise ValueError("Nieznana operacja.")
+    profile = options.get("profile", "basic")
+    if profile not in PROFILES:
+        raise ValueError("Nieznany profil robota.")
     scenario = options.get("scenario", "stationary")
     duration = options.get("duration", 120)
     domain = options.get("domain", 87)
@@ -40,7 +43,7 @@ def command_for(action, options, engine=None):
     if not 1 <= domain <= 232:
         raise ValueError("Domena ROS 2: 1–232.")
     validate_scenario(scenario, duration, outage)
-    return command + ["run", "--scenario", scenario, "--duration", str(duration),
+    return command + ["run", "--profile", profile, "--scenario", scenario, "--duration", str(duration),
                       "--domain", str(domain), "--outage-seconds", str(outage)]
 
 

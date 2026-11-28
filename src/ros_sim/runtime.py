@@ -9,9 +9,10 @@ import shutil
 import signal
 import subprocess
 import sys
+import tempfile
+from ros_sim.profiles import WORLD, PROFILES, SCAN, build_world
 from time import monotonic, sleep
 
-WORLD = Path(__file__).parent / "worlds" / "monitor_lab.sdf"
 ODOM = "/monitor_sim/odom"
 IMU = "/monitor_sim/imu"
 TF = "/tf"
@@ -25,19 +26,29 @@ BRIDGE_ARGS = [
 ]
 
 
-def describe():
-    return {"schema_version": 1, "scenario": "mobile-lab",
+def describe(profile="basic"):
+    if profile not in PROFILES:
+        raise ValueError("Unknown robot profile")
+    result = {"schema_version": 1, "scenario": "mobile-lab",
             "ros_distro": "jazzy", "gazebo": "harmonic",
             "topics": {ODOM: "nav_msgs/msg/Odometry", IMU: "sensor_msgs/msg/Imu",
                        TF: "tf2_msgs/msg/TFMessage", CLOCK: "rosgraph_msgs/msg/Clock"},
             "scenarios": list(SCENARIOS),
             "frames": {"target": "monitor_odom", "source": "monitor_base"},
-            "synthetic": True, "bridge_direction": "GZ_TO_ROS"}
+            "synthetic": True, "bridge_direction": "GZ_TO_ROS",
+            "profile": profile, "profiles": list(PROFILES)}
+    if profile == "navigation":
+        result["topics"][SCAN] = "sensor_msgs/msg/LaserScan"
+    return result
 
 
 class Simulator:
     """Owns Gazebo and bridge processes; never bridges ROS velocity commands."""
-    def __init__(self, domain=87, partition="ros_sim", gui=False):
+    def __init__(self, domain=87, partition="ros_sim", gui=False, profile="basic"):
+        if profile not in PROFILES:
+            raise ValueError("Unknown robot profile")
+        self.profile = profile
+        self.world_directory = None
         if type(domain) is not int or not 1 <= domain <= 232:
             raise ValueError("Choose a dedicated ROS domain (1..232)")
         if not re.fullmatch(r"[A-Za-z0-9_]{1,64}", partition):
@@ -62,7 +73,14 @@ class Simulator:
             raise RuntimeError("Gazebo and ROS 2 CLI required")
         try:
             flags = [] if self.gui else ["-s"]
-            self.sim = self._spawn(["gz", "sim", *flags, "-r", str(WORLD)])
+            world = WORLD
+            if self.profile == "navigation":
+                self.world_directory = tempfile.TemporaryDirectory(prefix="ros-sim-world-")
+                world = build_world(self.profile, self.world_directory.name)
+                if not self.gui:
+                    flags.append("--headless-rendering")
+                    self.env.setdefault("LIBGL_ALWAYS_SOFTWARE", "1")
+            self.sim = self._spawn(["gz", "sim", *flags, "-r", str(world)])
             self.start_bridge()
         except BaseException:
             self.close()
@@ -74,7 +92,10 @@ class Simulator:
             raise RuntimeError("Simulator is not running")
         if self.bridge is not None:
             raise RuntimeError("Bridge already started")
-        self.bridge = self._spawn(["ros2", "run", "ros_gz_bridge", "parameter_bridge", *BRIDGE_ARGS])
+        args = list(BRIDGE_ARGS)
+        if self.profile == "navigation":
+            args.append(SCAN + "@sensor_msgs/msg/LaserScan[gz.msgs.LaserScan")
+        self.bridge = self._spawn(["ros2", "run", "ros_gz_bridge", "parameter_bridge", *args])
 
     @staticmethod
     def _stop(proc):
@@ -101,8 +122,13 @@ class Simulator:
         try:
             self.stop_bridge()
         finally:
-            self._stop(self.sim)
-            self.sim = None
+            try:
+                self._stop(self.sim)
+            finally:
+                self.sim = None
+                if self.world_directory is not None:
+                    self.world_directory.cleanup()
+                    self.world_directory = None
 
     def check(self, bridge_required=True):
         processes = [("Gazebo", self.sim)]
@@ -188,8 +214,10 @@ def run_scenario(sim, scenario, duration, outage_seconds=5, should_stop=lambda: 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("describe")
+    describe_parser = commands.add_parser("describe")
+    describe_parser.add_argument("--profile", choices=PROFILES, default="basic")
     run = commands.add_parser("run")
+    run.add_argument("--profile", choices=PROFILES, default="basic")
     run.add_argument("--domain", type=int, default=87)
     run.add_argument("--partition", default="ros_sim")
     run.add_argument("--duration", type=int, default=60)
@@ -200,7 +228,7 @@ def main(argv=None):
     run.add_argument("--outage-seconds", type=int, default=5)
     args = parser.parse_args(argv)
     if args.command == "describe":
-        print(json.dumps(describe(), indent=2))
+        print(json.dumps(describe(args.profile), indent=2))
         return 0
     scenario = "straight" if args.motion else args.scenario
     try:
@@ -217,7 +245,7 @@ def main(argv=None):
             stopped = True
         previous = {sig: signal.signal(sig, request_stop) for sig in (signal.SIGINT, signal.SIGTERM)}
         try:
-            with Simulator(args.domain, args.partition, args.gui) as sim:
+            with Simulator(args.domain, args.partition, args.gui, args.profile) as sim:
                 report = run_scenario(sim, scenario, args.duration, args.outage_seconds,
                                       should_stop=lambda: stopped)
                 print(json.dumps(report), flush=True)

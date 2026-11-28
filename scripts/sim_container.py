@@ -9,6 +9,7 @@ import uuid
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from ros_sim.runtime import SCENARIOS, validate_scenario
+from ros_sim.profiles import PROFILES
 
 IMAGE = "ros-sim:local"
 PRESETS = {
@@ -36,7 +37,9 @@ def build(engine):
     subprocess.run([engine, "build", "--tag", IMAGE, str(ROOT)], check=True)
 
 
-def run_isolated(engine, duration=120, domain=87, motion=False, scenario=None, outage_seconds=5):
+def run_isolated(engine, duration=120, domain=87, motion=False, scenario=None, outage_seconds=5, profile="basic"):
+    if profile not in PROFILES:
+        raise ValueError("Nieznany profil robota.")
     validate_scenario("straight" if motion else (scenario or "stationary"), duration, outage_seconds)
     if not 1 <= domain <= 232:
         raise ValueError("ROS domain must be 1..232")
@@ -53,6 +56,8 @@ def run_isolated(engine, duration=120, domain=87, motion=False, scenario=None, o
                 "-e", f"GZ_PARTITION={name.replace('-', '_')}", IMAGE,
                 "python3", "-m", "ros_sim", "run", "--duration", str(duration),
                 "--domain", str(domain), "--partition", name.replace("-", "_")]
+        if profile != "basic":
+            args.extend(["--profile", profile])
         if motion:
             args.append("--motion")
         elif scenario:
@@ -89,7 +94,7 @@ def ask_number(prompt, default, minimum, maximum, read=input):
         print(f"Podaj liczbę całkowitą od {minimum} do {maximum}.")
 
 
-def choose_preset(read=input):
+def choose_preset(read=input, profile="basic"):
     """No engine selection, downloads or filesystem changes during the menu."""
     print("\nROS Sim | ROS 2 Jazzy + Gazebo Harmonic")
     show_presets()
@@ -101,7 +106,7 @@ def choose_preset(read=input):
     outage = ask_number("Czas awarii (s)", 5, 1, 60, read) if scenario == "outage" else 5
     minimum = outage + 20 if scenario == "outage" else (5 if scenario != "stationary" else 1)
     duration = ask_number("Czas symulacji (s)", 120, minimum, 3600, read)
-    print(f"\n{PRESETS[scenario]} | {duration} s | domena ROS 2: 87")
+    print(f"\n{PRESETS[scenario]} | {duration} s | profil: {profile} | domena ROS 2: 87")
     print("Przy pierwszym uruchomieniu zostaną pobrane zależności do obrazu kontenera.")
     while True:
         confirm = read("Uruchomić? [T/n]: ").strip().lower()
@@ -136,13 +141,15 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="ROS Sim: uruchamiaj gotowe symulacje ROS 2 bez instalowania ROS na hoście.")
     parser.add_argument("--engine", choices=("docker", "podman"))
     commands = parser.add_subparsers(dest="command")
-    commands.add_parser("menu", help="Interaktywny wybór scenariusza")
+    menu = commands.add_parser("menu", help="Interaktywny wybór scenariusza")
+    menu.add_argument("--profile", choices=PROFILES, default="basic")
     panel = commands.add_parser("gui", help="Lokalny panel graficzny w przeglądarce")
     panel.add_argument("--no-browser", action="store_true")
     commands.add_parser("list", help="Lista gotowych scenariuszy")
     commands.add_parser("doctor", help="Sprawdź silnik i lokalny obraz")
     commands.add_parser("build", help="Zbuduj obraz bez uruchamiania")
     run = commands.add_parser("run", help="Uruchom bez pytań (automatyzacja)")
+    run.add_argument("--profile", choices=PROFILES, default="basic")
     run.add_argument("--duration", type=int, default=120)
     run.add_argument("--domain", type=int, default=87)
     mode = run.add_mutually_exclusive_group()
@@ -164,14 +171,15 @@ def main(argv=None):
             parser.print_help()
             return 2
         if args.command in (None, "menu"):
-            selected = choose_preset()
+            profile = getattr(args, "profile", "basic")
+            selected = choose_preset(profile=profile)
             if selected is None:
                 return 0
             duration, domain, scenario, outage = selected
             engine = choose_engine(args.engine)
             print("Przygotowywanie środowiska (cache obrazu jest używany ponownie)...", flush=True)
             build(engine)
-            return run_isolated(engine, duration, domain, scenario=scenario, outage_seconds=outage)
+            return run_isolated(engine, duration, domain, scenario=scenario, outage_seconds=outage, profile=profile)
         if args.command == "run":
             validate_scenario("straight" if args.motion else (args.scenario or "stationary"),
                               args.duration, args.outage_seconds)
@@ -184,7 +192,7 @@ def main(argv=None):
         build(engine)
         if args.command == "run":
             return run_isolated(engine, args.duration, args.domain, args.motion,
-                                args.scenario, args.outage_seconds)
+                                args.scenario, args.outage_seconds, args.profile)
     except (KeyboardInterrupt, EOFError):
         print("\nAnulowano.", file=sys.stderr)
         return 130

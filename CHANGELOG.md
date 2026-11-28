@@ -1,5 +1,7 @@
 # Historia zmian
 
+- 2026-11-28: profile podstawowy i nawigacyjny, rzeczywisty sensor gpu_lidar Gazebo i przeszkody, automatyczna konfiguracja SDF, wybór w panelu i CLI, Mesa/EGL w obrazie, natywny test LaserScan.
+
 - 2026-11-28: lokalny panel graficzny w przeglądarce, gotowe scenariusze, Start/Stop, diagnostyka, zwijane parametry, ograniczony log i kontrola dostępu HTTP.
 
 - 2026-11-28: interaktywne menu launchera bez parametrów, gotowe scenariusze, walidacja przed pobieraniem, diagnostyka doctor, lista i czytelne informacje o uruchomieniu; zachowana automatyzacja CLI.

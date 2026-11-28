@@ -1,6 +1,7 @@
 """Offline contract and supervisor tests."""
 from pathlib import Path
 import sys
+import tempfile
 import unittest
 from unittest.mock import Mock, patch
 from xml.etree import ElementTree
@@ -9,7 +10,21 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from ros_sim.runtime import Simulator, WORLD, BRIDGE_ARGS, describe, run_scenario, validate_scenario
 
 
+from ros_sim.profiles import build_world, SCAN
+
+
 class SimulationTests(unittest.TestCase):
+    def test_navigation_profile(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(build_world('basic', tmp), WORLD)
+            root = ElementTree.parse(build_world('navigation', tmp)).getroot()
+            self.assertIsNotNone(root.find('.//sensor[@type="gpu_lidar"]'))
+            self.assertIsNotNone(root.find('.//model[@name="front_wall"]'))
+            self.assertIn(SCAN, describe('navigation')['topics'])
+            self.assertNotIn(SCAN, describe()['topics'])
+            with self.assertRaises(ValueError):
+                build_world('../unknown', tmp)
+
     def test_world_and_contract(self):
         root = ElementTree.parse(WORLD).getroot()
         self.assertEqual(root.tag, "sdf")

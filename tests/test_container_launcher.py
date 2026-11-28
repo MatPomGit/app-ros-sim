@@ -65,6 +65,11 @@ class LauncherTests(unittest.TestCase):
         self.assertNotIn("host", commands[1])
         self.assertEqual(commands[-1], ["docker", "network", "rm", commands[0][-1]])
 
+    def test_profile_passthrough(self):
+        with patch("sim_container.subprocess.run", return_value=Mock(returncode=0)) as invoke:
+            run_isolated("docker", profile="navigation")
+        self.assertEqual(invoke.call_args_list[1].args[0][-2:], ["--profile", "navigation"])
+
     def test_scenario_passthrough(self):
         with patch("sim_container.subprocess.run", return_value=Mock(returncode=0)) as invoke:
             run_isolated("docker", 35, 87, scenario="outage", outage_seconds=7)

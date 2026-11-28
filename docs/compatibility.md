@@ -8,6 +8,7 @@
 | Zegar i scenariusze awarii | [PASS historyczny](https://github.com/MatPomGit/app-ros-sim/actions/runs/46166915215), SHA 116e752be09d689d10715665b67f177f600ba22f |
 | Interaktywne menu i diagnostyka launchera | [PASS historyczny](https://github.com/MatPomGit/app-ros-sim/actions/runs/46167545919), SHA 6081020dca5c7b5b6982d6df349956fc351ae655 |
 | Lokalny panel przeglądarkowy | NOT_RUN dla nowej rewizji |
+| LiDAR / Mesa EGL, profil nawigacyjny | NOT_RUN dla nowej rewizji |
 | Podman / Fedora | NOT_RUN |
 | Gazebo GUI | NOT_RUN |
 | Fizyczne roboty | NOT_APPLICABLE dla symulatora |

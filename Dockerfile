@@ -2,7 +2,7 @@ FROM ros@sha256:5147d3ae250ce754afd399f6bfec15b33dd4e473ca357e30432a3182031bfad6
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ros-jazzy-ros-gz-sim ros-jazzy-ros-gz-bridge ros-jazzy-tf2-ros-py \
-    python3-pip python3-setuptools python3-wheel \
+    python3-pip python3-setuptools python3-wheel libegl-mesa0 libgl1-mesa-dri \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /build

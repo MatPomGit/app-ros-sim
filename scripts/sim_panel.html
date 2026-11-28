@@ -30,7 +30,9 @@ pre{margin:12px 0 0;background:#101820;color:#dce7f3;border-radius:10px;padding:
 <body><main>
 <header><div><h1>ROS Sim</h1><p>ROS 2 Jazzy · Gazebo Harmonic</p></div><div class="status" id="status" role="status">Gotowy</div></header>
 <section>
-<h2>1. Wybierz scenariusz</h2>
+<h2>1. Wybierz robota i scenariusz</h2>
+<label class="field">Profil robota<select id="profile"><option value="basic">Podstawowy · IMU, odometria, TF2</option><option value="navigation">Nawigacyjny · LiDAR i przeszkody</option></select></label>
+<p id="profile-hint">Lekki profil do testów komunikacji i telemetrii.</p>
 <fieldset id="scenarios" class="scenarios">
 <label class="choice"><input type="radio" name="scenario" value="stationary" checked><span><b>Postój robota</b><small>Sprawdź sensory, TF2 i zegar symulacji.</small></span></label>
 <label class="choice"><input type="radio" name="scenario" value="straight"><span><b>Jazda prosto</b><small>Obserwuj telemetrię i odometrię.</small></span></label>
@@ -61,13 +63,14 @@ function scenario(){return document.querySelector('input[name=scenario]:checked'
 function updateFields(){
   const s=scenario();
   $('outage-field').hidden=s!=='outage';
+  $('profile-hint').textContent=$('profile').value==='navigation'?'Skan 180°, środowisko z przeszkodami. Renderowanie programowe może być wolniejsze.':'Lekki profil do testów komunikacji i telemetrii.';
   $('duration').min=s==='outage'?Number($('outage').value)+20:s==='stationary'?1:5;
 }
 function render(state){
   latest=state;
   const active=state.active, locked=active||busy;
   $('scenarios').disabled=locked;
-  for(const id of ['duration','outage','domain','engine','start','doctor','exit'])$(id).disabled=locked;
+  for(const id of ['profile','duration','outage','domain','engine','start','doctor','exit'])$(id).disabled=locked;
   $('stop').disabled=!active||state.stopping||busy;
   $('status').textContent=state.stopping?'Zatrzymywanie':active?'W trakcie':state.code===null?'Gotowy':state.code===0?'Zakończono':state.code===130?'Anulowano':'Błąd';
   $('description').textContent=state.stopping?'Trwa bezpieczne kończenie procesu.':active?
@@ -97,13 +100,14 @@ async function action(name,data={}){
   }catch(error){$('error').textContent=error.message}
   finally{busy=false;if(!closed&&latest)render(latest)}
 }
+$('profile').addEventListener('change',updateFields);
 $('scenarios').addEventListener('change',updateFields);
 $('outage').addEventListener('input',updateFields);
 $('start').addEventListener('click',()=>{
   updateFields();
   for(const id of ['duration','domain',...(scenario()==='outage'?['outage']:[])])
     if(!$(id).reportValidity())return;
-  action('start',{scenario:scenario(),duration:Number($('duration').value),domain:Number($('domain').value),outage:scenario()==='outage'?Number($('outage').value):5,engine:$('engine').value});
+  action('start',{profile:$('profile').value,scenario:scenario(),duration:Number($('duration').value),domain:Number($('domain').value),outage:scenario()==='outage'?Number($('outage').value):5,engine:$('engine').value});
 });
 $('stop').addEventListener('click',()=>action('stop'));
 $('doctor').addEventListener('click',()=>action('doctor',{engine:$('engine').value}));
