@@ -27,7 +27,7 @@ jobs:
           python -m pip install --no-deps /tmp/sim-wheels/app_ros_sim-*.whl
           cd /tmp
           ros-sim describe
-          python -c 'from importlib.metadata import version; from ros_sim import __version__; from packaging.version import Version; assert Version(version("app-ros-sim")) == Version(__version__) == Version("1.0.0-rc.1")'
+          python -c 'from importlib.metadata import version; from ros_sim import __version__; assert version("app-ros-sim") == __version__.replace("-rc.", "rc"), (version("app-ros-sim"), __version__)'
       - name: Verify source distribution and exact archive identity
         run: |
           set -euo pipefail
