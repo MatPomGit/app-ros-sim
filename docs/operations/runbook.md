@@ -1,11 +1,35 @@
-# Instrukcja operacyjna (runbook)
+# Instrukcja operacyjna ROS Sim
 
-**Stan: NOT_CONFIGURED.** Ten plik nie opisuje działającego serwisu ani dostępu do hosta.
+Aplikacja lokalna, nie usługa systemowa. Wymaga Pythona 3 i działającego Docker/Podman. Weryfikacja historyczna: Docker na GitHub-hosted Ubuntu; Podman/Fedora i manualny panel pozostają NOT_RUN.
 
-## Po pierwszym uruchomieniu aplikacji
+## Uruchomienie i diagnostyka
 
-Podaj zweryfikowane polecenia instalacji, uruchomienia i zatrzymania **jedynie na posiadanym lub zatwierdzonym środowisku**, identyfikator wersji, porty i logi bez danych wrażliwych. Opisz kryteria zdrowia aplikacji, typowe objawy usterek, diagnostykę tylko do odczytu, sposób backupu/odtworzenia, rollback, aktualizację zależności i właściciela kontaktu. Jeśli program jest aplikacją lokalną, nie twórz fikcyjnej procedury usługi systemowej.
+```bash
+python3 scripts/sim_container.py doctor
+python3 scripts/sim_container.py gui
+```
 
-Przed każdą operacją modyfikującą środowisko sprawdź uprawnienia, właściwy SHA, izolację, możliwe działania uboczne i dostępność zasobów. Nie przerywaj obliczeń innych osób i nie udostępniaj prywatnych logów. Brak środowiska oznacza `NOT_RUN`.
+Wybierz profil, środowisko i scenariusz, opcjonalnie zapis eksperymentu. Panel słucha na losowym porcie 127.0.0.1. Nie udostępniaj portu na zewnątrz. Pierwsze budowanie pobiera pakiety, następne korzystają z cache. Jeśli silnik jest niedostępny, sprawdź jego stan i uprawnienia; aplikacja nie uruchamia sudo. Jeśli podgląd jest pusty, sprawdź log, profil i czas świeżości sygnałów. Przy awarii mostu brak danych jest oczekiwany.
 
-Zobacz [instalację](../installation.md), [wdrożenie](../architecture/deployment.md), [wydania](../releases.md) i [obsługę incydentów](../security/incident-response.md).
+## Zatrzymanie i odzyskanie
+
+Użyj Zatrzymaj lub Ctrl+C, następnie poczekaj na zakończenie sprzątania. Zamknięcie karty nie kończy procesu. Jeśli operacja została przerwana siłowo, sprawdź tylko kontener i sieć o identyfikatorze wypisanym przez launcher:
+
+```bash
+docker ps -a --filter name=ros-sim-
+docker network ls --filter name=ros-sim-
+```
+
+Nie wykonuj globalnego prune. W przypadku nieudanego eksportu zachowaj kontener. Skopiuj jego katalog /home/simuser/experiment do nowego prywatnego katalogu, sprawdź pliki i manifest. Weryfikacja lokalna z repozytorium (Python >=3.11):
+
+```bash
+PYTHONPATH=src python3 -c 'from ros_sim.integrity import verify_export; import sys; print(verify_export(sys.argv[1]))' build/experiments/IDENTYFIKATOR
+```
+
+Usuń wyłącznie swój zatrzymany kontener i jego sieć dopiero po potwierdzeniu kopii. Nie kasuj eksperymentów automatycznie. Manifest z brakującymi topicami oznacza ograniczony materiał badawczy nawet gdy integralność jest poprawna.
+
+## Aktualizacja i powrót
+
+Zatrzymaj aktywne sesje; zachowaj build/experiments poza repozytorium, jeżeli aktualizujesz lub przenosisz katalog. Używaj zweryfikowanego SHA i ponownie uruchom doctor. Powrót: wybierz poprzedni zweryfikowany commit w osobnym katalogu, zbuduj obraz i powtórz test instalacyjny. APT nie jest w pełni zamrożone, więc ponowne zbudowanie nie gwarantuje identycznego digestu. Brak publicznego instalatora, wydania i gwarancji kompatybilności fizycznych robotów.
+
+[Instalacja](../installation.md) | [Bezpieczeństwo](../../SECURITY.md) | [Wydania](../releases.md)

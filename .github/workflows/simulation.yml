@@ -27,8 +27,30 @@ jobs:
           python -m pip install --no-deps /tmp/sim-wheels/app_ros_sim-*.whl
           cd /tmp
           ros-sim describe
+          python -c 'from importlib.metadata import version; from ros_sim import __version__; assert version("app-ros-sim") == __version__.replace("-rc.", "rc"), (version("app-ros-sim"), __version__)'
+      - name: Verify source distribution and exact archive identity
+        run: |
+          set -euo pipefail
+          version=$(python -c 'import json; print(json.load(open("config/component.json"))["version"])')
+          git archive --format=tar --prefix=ros-sim/ HEAD | gzip -n > "/tmp/ros-sim-${version}.tar.gz"
+          sha256sum "/tmp/ros-sim-${version}.tar.gz" /tmp/sim-wheels/app_ros_sim-*.whl
+          mkdir /tmp/ros-sim-dist
+          tar -xzf "/tmp/ros-sim-${version}.tar.gz" -C /tmp/ros-sim-dist
+          cd /tmp/ros-sim-dist/ros-sim
+          python scripts/sim_container.py list
+          python scripts/sim_container.py --help
+          python -m unittest discover -s tests -p test_candidate_version.py -v
+          test -f Dockerfile && test -f scripts/sim_panel.html && test -f src/ros_sim/worlds/monitor_lab.sdf
       - name: Build and run user-facing container launcher
-        run: python scripts/sim_container.py --engine docker run --duration 10 --motion
+        run: python scripts/sim_container.py --engine docker run --duration 35 --scenario outage --outage-seconds 5 --preview
+      - name: Record actual image dependency inventory
+        run: |
+          set -euo pipefail
+          docker image inspect ros-sim:local --format '{{.Id}}'
+          docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges ros-sim:local cat /opt/ros-sim/apt-packages.tsv > /tmp/ros-sim-apt-packages.tsv
+          test -s /tmp/ros-sim-apt-packages.tsv
+          sha256sum /tmp/ros-sim-apt-packages.tsv
+          cat /tmp/ros-sim-apt-packages.tsv
       - name: Native smoke with same container image
         run: |
           set -euo pipefail
@@ -38,4 +60,82 @@ jobs:
           docker run --rm --network "$network" --cap-drop ALL --security-opt no-new-privileges \
             -v "$PWD/tests/native_sim.py:/tmp/native_sim.py:ro" \
             -e ROS_SIM_ISOLATED=1 -e GZ_PARTITION=ros_sim_ci ros-sim:local \
-            bash -c 'test "$(id -u)" != 0 && dpkg-query -W "ros-jazzy-gz*" "ros-jazzy-ros-gz*" && timeout 150 python3 /tmp/native_sim.py'
+            bash -c 'test "$(id -u)" != 0 && dpkg-query -W "ros-jazzy-gz*" "ros-jazzy-ros-gz*" && timeout 180 python3 /tmp/native_sim.py'
+      - name: Native navigation profile LiDAR smoke
+        run: |
+          set -euo pipefail
+          network="ros-sim-lidar-${GITHUB_RUN_ID}"
+          docker network create --internal "$network"
+          trap 'docker network rm "$network"' EXIT
+          docker run --rm --network "$network" --cap-drop ALL --security-opt no-new-privileges \
+            -v "$PWD/tests/native_lidar.py:/tmp/native_lidar.py:ro" \
+            -e ROS_SIM_ISOLATED=1 -e LIBGL_ALWAYS_SOFTWARE=1 ros-sim:local \
+            bash -c 'timeout 110 python3 /tmp/native_lidar.py'
+      - name: Native perception profile RGB-D smoke
+        run: |
+          set -euo pipefail
+          network="ros-sim-rgbd-${GITHUB_RUN_ID}"
+          docker network create --internal "$network"
+          trap 'docker network rm "$network"' EXIT
+          docker run --rm --network "$network" --cap-drop ALL --security-opt no-new-privileges \
+            -v "$PWD/tests/native_rgbd.py:/tmp/native_rgbd.py:ro" \
+            -e ROS_SIM_ISOLATED=1 -e LIBGL_ALWAYS_SOFTWARE=1 ros-sim:local \
+            bash -c 'timeout 125 python3 /tmp/native_rgbd.py'
+      - name: Record and export actual ROS 2 experiment
+        run: |
+          set -euo pipefail
+          python scripts/sim_container.py --engine docker run --duration 15 --environment corridor --record
+          python - <<'PY'
+          from pathlib import Path
+          import json, sqlite3
+          manifests = list(Path("build/experiments").glob("*/manifest.json"))
+          assert len(manifests) == 1
+          manifest = json.loads(manifests[0].read_text())
+          assert manifest["status"] == "complete", manifest
+          assert manifest["contract"]["environment"] == "corridor"
+          from ros_sim.integrity import verify_export
+          verify_export(manifests[0].parent)
+          assert manifest["message_counts"]["/monitor_sim/odom"] > 0
+          assert not manifest["missing_topics"], manifest
+          files = list((manifests[0].parent / "bag").glob("*.db3"))
+          assert files
+          with sqlite3.connect(files[0].resolve().as_uri() + "?mode=ro", uri=True) as db:
+              assert db.execute("SELECT COUNT(*) FROM messages").fetchone()[0] > 0
+              topics = {r[0] for r in db.execute("SELECT name FROM topics")}
+              assert "/monitor_sim/odom" in topics
+          print("PASS: exported rosbag2 SQLite and experiment manifest")
+          PY
+      - name: Native arm profile joint motion smoke
+        run: |
+          set -euo pipefail
+          network="ros-sim-arm-${GITHUB_RUN_ID}"
+          docker network create --internal "$network"
+          trap 'docker network rm "$network"' EXIT
+          docker run --rm --network "$network" --cap-drop ALL --security-opt no-new-privileges \
+            -v "$PWD/tests/native_arm.py:/tmp/native_arm.py:ro" \
+            -e ROS_SIM_ISOLATED=1 ros-sim:local \
+            bash -c 'timeout 100 python3 /tmp/native_arm.py'
+      - name: Perception soak and container resource benchmark
+        run: |
+          set -euo pipefail
+          network="ros-sim-soak-${GITHUB_RUN_ID}"
+          docker network create --internal "$network"
+          trap 'docker network rm "$network"' EXIT
+          docker run --rm --network "$network" --cap-drop ALL --security-opt no-new-privileges \
+            -e ROS_SIM_ISOLATED=1 -e LIBGL_ALWAYS_SOFTWARE=1 ros-sim:local \
+            python3 -m ros_sim run --profile perception --duration 90 --benchmark \
+            | tee /tmp/ros-sim-soak.log
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          lines = [line.removeprefix("ROS_SIM_BENCHMARK ") for line in Path("/tmp/ros-sim-soak.log").read_text().splitlines() if line.startswith("ROS_SIM_BENCHMARK ")]
+          assert len(lines) == 1
+          report = json.loads(lines[0])
+          assert not report["interrupted"] and report["wall_s"] >= 89
+          assert report["all_signals_seen"], report
+          assert report["steady_state_samples"] >= 30, report
+          assert report["clock_reversals"] == 0, report
+          assert report["real_time_factor"] > 0, report
+          assert all(v >= 0.9 for v in report["fresh_fraction"].values()), report
+          print("PASS: 90 s perception soak", json.dumps(report))
+          PY

@@ -4,7 +4,7 @@
   "type": "app",
   "component_id": "app-ros-sim",
   "display_name": "ROS Sim",
-  "version": "0.1.0",
+  "version": "1.0.0-rc.1",
   "release_status": "development",
   "owner": "MatPomGit",
   "license_spdx": "UNDECIDED",
@@ -13,7 +13,8 @@
   ],
   "runtime": "Python >=3.11; ROS 2 Jazzy; Gazebo Harmonic; Linux",
   "interface_types": [
-    "cli"
+    "cli",
+    "gui"
   ],
   "source_paths": [
     "src"
@@ -22,7 +23,7 @@
   "equipment_refs": [],
   "hardware_required": false,
   "data_classification": "synthetic simulation telemetry",
-  "network_egress": "local Gazebo Transport and ROS 2 DDS; default container internal network; build downloads dependencies",
+  "network_egress": "local Gazebo Transport and ROS 2 DDS; default container internal network; build downloads dependencies; local-only loopback browser panel",
   "repository_url": "https://github.com/MatPomGit/app-ros-sim",
   "documentation_url": "https://github.com/MatPomGit/app-ros-sim#readme",
   "dependency_lockfiles": [

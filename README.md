@@ -1,18 +1,30 @@
 # ROS Sim
 
-Uniwersalne środowisko symulacyjne ROS 2 dla niezależnych aplikacji robotycznych i testów integracyjnych. Wersja 0.1.0 w rozwoju, bez wydania.
+Uniwersalne środowisko symulacyjne ROS 2 dla niezależnych aplikacji robotycznych i testów integracyjnych. Kandydat 1.0.0-rc.1 w rozwoju, bez opublikowanego wydania.
 
-Pierwszy scenariusz: mobilny robot różnicowy, IMU, odometria, TF2. Model pochodzi z walidowanego scenariusza [ROS Monitor](https://github.com/MatPomGit/app-ros-monitor/pull/3); osobna aplikacja przejmuje jego utrzymanie po potwierdzeniu migracji. Nie wymaga fizycznego robota ani lib-ros.
+Pierwszy scenariusz: mobilny robot różnicowy, IMU, odometria, TF2. Model pochodzi z walidowanego scenariusza [ROS Monitor](https://github.com/MatPomGit/app-ros-monitor/pull/3); model jest teraz utrzymywany wyłącznie w ROS Sim. Nie wymaga fizycznego robota ani lib-ros.
 
 ## Uruchomienie w kontenerze (zalecane)
 
-Wymagany jest tylko działający Docker lub Podman i Python 3 do launchera. Przy pierwszym uruchomieniu aplikacja buduje lokalny obraz z ROS 2 Jazzy, Gazebo Harmonic, mostem i zależnościami; kolejne wykorzystują cache. Nie instaluje pakietów na hoście.
+Wymagany jest działający Docker lub Podman oraz Python 3.11 lub nowszy do launchera. Zweryfikowany jest Docker na Linux; Podman/Fedora wymaga jeszcze odbioru. Przy pierwszym uruchomieniu aplikacja buduje lokalny obraz z ROS 2 Jazzy, Gazebo Harmonic, mostem i zależnościami; kolejne wykorzystują cache. Nie instaluje pakietów na hoście.
 
 ```bash
-python3 scripts/sim_container.py run --duration 120 --motion
+python3 scripts/sim_container.py gui
 ```
 
-Można jawnie wybrać `--engine docker` lub `--engine podman` przed `run`. Kontener działa bez GUI, w odrębnej sieci wewnętrznej bez portów hosta. Zewnętrzni konsumenci wymagają jawnej konfiguracji wspólnego izolowanego środowiska; sam host nie zobaczy topiców kontenera.
+Panel lokalny w przeglądarce: wybierz profil robota (podstawowy, nawigacyjny z LiDAR-em, percepcyjny z RGB-D lub manipulator 2R), środowisko, scenariusz, czas i Uruchom symulację. Opcjonalny zapis eksperymentu eksportuje pełne komunikaty ROS 2 do build/experiments. Dostępne są Zatrzymaj, Sprawdź środowisko, podgląd telemetrii, LiDAR i miniatur RGB-D, log techniczny i opcjonalne ustawienia zaawansowane. Nie wymaga instalacji GUI ani udostępniania portów kontenera. Zakończ panel przyciskiem lub Ctrl+C; zamknięcie karty nie zatrzymuje symulacji.
+
+Menu terminalowe: `python3 scripts/sim_container.py`. Wybierz numer scenariusza, zaakceptuj czas (domyślnie 120 s) i uruchom. Domena 87, izolowana sieć i sprzątanie są automatyczne. Ctrl+C kończy symulację. `python3 scripts/sim_container.py doctor` sprawdza silnik i dostępność obrazu bez uruchamiania. `python3 scripts/sim_container.py list` pokazuje scenariusze bez wymagania Docker/Podman.
+
+Automatyzacja bez pytań:
+
+```bash
+python3 scripts/sim_container.py run --duration 120 --scenario arc
+```
+
+Można jawnie wybrać `--engine docker` lub `--engine podman` przed `run`. Kontener działa bez GUI, w odrębnej sieci wewnętrznej bez portów hosta. Scenariusze: stationary, straight, arc, outage. Przykład awarii: `python3 scripts/sim_container.py run --duration 35 --scenario outage --outage-seconds 5`. Zegar `/clock` umożliwia użycie czasu symulacji. Zewnętrzni konsumenci wymagają jawnej konfiguracji wspólnego izolowanego środowiska; sam host nie zobaczy topiców kontenera.
+
+Test wydajności bez dodatkowych pakietów: `python3 scripts/sim_container.py run --profile perception --duration 120 --benchmark`. Raportuje RTF, dostępność sensorów i zasoby kontenera.
 
 ## Uruchomienie natywne (opcjonalne)
 
@@ -29,4 +41,4 @@ ros-sim run --domain 87 --duration 120
 
 Szczegóły w [instalacji](docs/installation.md). Dodaj `--gui` dla okna Gazebo. Konsument uruchomiony na tym samym hoście musi użyć domeny 87. Tryb ruchu `--motion` dostępny wyłącznie w jawnie izolowanym środowisku testowym; nie łączy się z rzeczywistym robotem.
 
-[Kontrakty](docs/contracts.md) | [Architektura](ARCHITECTURE.md) | [Testy](docs/testing.md) | [Plan](docs/roadmap.md).
+[Status kandydata](docs/release-readiness.md) | [Odzyskiwanie i diagnostyka](docs/operations/runbook.md) | [Kontrakty](docs/contracts.md) | [Architektura](ARCHITECTURE.md) | [Testy](docs/testing.md) | [Plan](docs/roadmap.md).
