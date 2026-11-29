@@ -41,7 +41,7 @@ ros-sim run --domain 87 --duration 120
 
 Szczegóły w [instalacji](docs/installation.md). Dodaj `--gui` dla okna Gazebo. Konsument uruchomiony na tym samym hoście musi użyć domeny 87. Tryb ruchu `--motion` dostępny wyłącznie w jawnie izolowanym środowisku testowym; nie łączy się z rzeczywistym robotem.
 
-[Status kandydata](docs/release-readiness.md) | [Odzyskiwanie i diagnostyka](docs/operations/runbook.md) | [Kontrakty](docs/contracts.md) | [Architektura](ARCHITECTURE.md) | [Testy](docs/testing.md) | [Plan](docs/roadmap.md).
+[Status kandydata](docs/release-readiness.md) | [Odzyskiwanie i diagnostyka](docs/runbook.md) | [Kontrakty](docs/contracts.md) | [Architektura](ARCHITECTURE.md) | [Testy](docs/testing.md) | [Plan](docs/roadmap.md).
 
 ## Licencja
 
