@@ -52,7 +52,11 @@ class ContractTests(unittest.TestCase):
     def test_release_remains_blocked_by_default(self):
         errors = check(ROOT, "release")
         self.assertIn("GATE BLOCKED: tests_executed", errors)
-        self.assertIn("LICENSE: placeholder or missing license text", errors)
+        self.assertNotIn("LICENSE: placeholder or missing license text", errors)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self.fixture(Path(tmp))
+            (root / "LICENSE").write_text("LICENSE UNDECIDED")
+            self.assertIn("LICENSE: placeholder or missing license text", check(root, "release"))
 
     def test_missing_required_file_fails(self):
         with tempfile.TemporaryDirectory() as tmp:
