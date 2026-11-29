@@ -7,7 +7,7 @@ Nie prezentuj stanu `scaffold` jako rozwiązania gotowego do badań.
 - [Standard i limity dokumentacji](documentation.md)
 - [Model zagrożeń](security/threat-model.md)
 - [Rejestr ADR](adr/README.md)
-- [Runbook](operations/runbook.md)
+- [Runbook](runbook.md)
 - [Instalacja](installation.md)
 - [Kontrakty](contracts.md)
 - [Kompatybilność](compatibility.md)
