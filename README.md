@@ -9,22 +9,22 @@ Pierwszy scenariusz: mobilny robot różnicowy, IMU, odometria, TF2. Model pocho
 Wymagany jest działający Docker lub Podman oraz Python 3.11 lub nowszy do launchera. Zweryfikowany jest Docker na Linux; Podman/Fedora wymaga jeszcze odbioru. Przy pierwszym uruchomieniu aplikacja buduje lokalny obraz z ROS 2 Jazzy, Gazebo Harmonic, mostem i zależnościami; kolejne wykorzystują cache. Nie instaluje pakietów na hoście.
 
 ```bash
-python3 scripts/sim_container.py gui
+python run.py gui
 ```
 
 Panel lokalny w przeglądarce: wybierz profil robota (podstawowy, nawigacyjny z LiDAR-em, percepcyjny z RGB-D lub manipulator 2R), środowisko, scenariusz, czas i Uruchom symulację. Opcjonalny zapis eksperymentu eksportuje pełne komunikaty ROS 2 do build/experiments. Dostępne są Zatrzymaj, Sprawdź środowisko, podgląd telemetrii, LiDAR i miniatur RGB-D, log techniczny i opcjonalne ustawienia zaawansowane. Nie wymaga instalacji GUI ani udostępniania portów kontenera. Zakończ panel przyciskiem lub Ctrl+C; zamknięcie karty nie zatrzymuje symulacji.
 
-Menu terminalowe: `python3 scripts/sim_container.py`. Wybierz numer scenariusza, zaakceptuj czas (domyślnie 120 s) i uruchom. Domena 87, izolowana sieć i sprzątanie są automatyczne. Ctrl+C kończy symulację. `python3 scripts/sim_container.py doctor` sprawdza silnik i dostępność obrazu bez uruchamiania. `python3 scripts/sim_container.py list` pokazuje scenariusze bez wymagania Docker/Podman.
+Menu terminalowe: `python run.py`. Wybierz numer scenariusza, zaakceptuj czas (domyślnie 120 s) i uruchom. Domena 87, izolowana sieć i sprzątanie są automatyczne. Ctrl+C kończy symulację. `python run.py doctor` sprawdza silnik i dostępność obrazu bez uruchamiania. `python run.py list` pokazuje scenariusze bez wymagania Docker/Podman.
 
 Automatyzacja bez pytań:
 
 ```bash
-python3 scripts/sim_container.py run --duration 120 --scenario arc
+python run.py run --duration 120 --scenario arc
 ```
 
-Można jawnie wybrać `--engine docker` lub `--engine podman` przed `run`. Kontener działa bez GUI, w odrębnej sieci wewnętrznej bez portów hosta. Scenariusze: stationary, straight, arc, outage. Przykład awarii: `python3 scripts/sim_container.py run --duration 35 --scenario outage --outage-seconds 5`. Zegar `/clock` umożliwia użycie czasu symulacji. Zewnętrzni konsumenci wymagają jawnej konfiguracji wspólnego izolowanego środowiska; sam host nie zobaczy topiców kontenera.
+Można jawnie wybrać `--engine docker` lub `--engine podman` przed `run`. Kontener działa bez GUI, w odrębnej sieci wewnętrznej bez portów hosta. Scenariusze: stationary, straight, arc, outage. Przykład awarii: `python run.py run --duration 35 --scenario outage --outage-seconds 5`. Zegar `/clock` umożliwia użycie czasu symulacji. Zewnętrzni konsumenci wymagają jawnej konfiguracji wspólnego izolowanego środowiska; sam host nie zobaczy topiców kontenera.
 
-Test wydajności bez dodatkowych pakietów: `python3 scripts/sim_container.py run --profile perception --duration 120 --benchmark`. Raportuje RTF, dostępność sensorów i zasoby kontenera.
+Test wydajności bez dodatkowych pakietów: `python run.py run --profile perception --duration 120 --benchmark`. Raportuje RTF, dostępność sensorów i zasoby kontenera.
 
 ## Uruchomienie natywne (opcjonalne)
 
@@ -46,3 +46,8 @@ Szczegóły w [instalacji](docs/installation.md). Dodaj `--gui` dla okna Gazebo.
 ## Licencja
 
 Kod własny: [Apache-2.0](LICENSE). ROS 2, Gazebo, modele i zależności obrazu zachowują własne licencje. Dystrybucja kompletnego obrazu wymaga osobnego audytu.
+
+Launcher tworzy `.venv` dla lokalnego panelu i CLI; aplikacja nie ma zależności Python runtime. ROS 2/Gazebo pobierane są przez istniejący mechanizm budowy obrazu. Docker lub Podman pozostają wymaganiami systemowymi.
+
+
+Linux: uruchom `run.sh` dwuklikiem (jeśli menedżer plików wykonuje skrypty) albo `./run.sh` w terminalu. Skrypt jest wykonywalny i domyślnie otwiera GUI; argumenty CLI są przekazywane do `run.py`. Jeśli menedżer otwiera tekst, wybierz Uruchom lub uruchom w terminalu.

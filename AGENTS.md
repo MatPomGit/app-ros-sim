@@ -78,3 +78,10 @@ Przeczytaj lokalne `AGENTS.md` **tylko dla profili rzeczywiście objętych zadan
 ## KISS i wersjonowanie
 
 Preferuj prostą obsługę, jedno polecenie podstawowej operacji, czytelne komunikaty i bezpieczne domyślne ustawienia. Nie dodawaj frameworków ani zależności bez mierzalnej potrzeby. Stosuj SemVer; testy odczytują bieżącą wersję z metadanych i sprawdzają zgodność, format lub zachowanie, zamiast wymagać konkretnego wydania. Izolowane negatywne fixture i przypięte zależności reprodukcyjne są dopuszczalne.
+
+## GUI (KISS)
+Jeśli GUI jest potrzebne, twórz prosty, surowy interfejs: standardowe kontrolki, neutralne kolory, zwarty układ i czytelne statusy/logi. Okno desktopowe domyślnie ok. 760×530 px (wzorzec AutoCzat), skalowalne; bez wymuszonej maksymalizacji, ozdobników i nadmiaru paneli. Dopasuj rozmiar do zadania, DPI i dostępności; nie blokuj uzasadnionych wyjątków.
+
+Python: `python run.py` tworzy lokalne `.venv`, instaluje przypięte zależności runtime przy pierwszym uruchomieniu i zmianie manifestu. Bez globalnego pip i sudo; ROS/Gazebo pozostają w izolowanym kontenerze.
+
+Dostarcz wykonywalny `run.sh` do dwukliku; deleguje do launchera `.venv` i domyślnie otwiera GUI.
