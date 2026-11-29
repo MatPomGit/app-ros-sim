@@ -7,7 +7,7 @@
   "version": "1.0.0-rc.1",
   "release_status": "development",
   "owner": "MatPomGit",
-  "license_spdx": "UNDECIDED",
+  "license_spdx": "Apache-2.0",
   "platforms": [
     "desktop"
   ],

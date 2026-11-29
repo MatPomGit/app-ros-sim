@@ -17,4 +17,4 @@ blockers:
   - independent_review_and_release_provenance_pending
   - dependency_cve_license_audit_and_security_contact_pending
   - manual_browser_and_podman_acceptance_pending
-  - confirm_license_and_publication_rights
+  - verify_third_party_rights_and_release_approval

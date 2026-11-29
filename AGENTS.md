@@ -74,3 +74,7 @@ Na stronie nie wolno umieszczać poleceń dla agentów, promptów, uwag redakcyj
 ## 9. Profile platformowe
 
 Przeczytaj lokalne `AGENTS.md` **tylko dla profili rzeczywiście objętych zadaniem**, wraz z ich `README.md`: [Android](profiles/android/AGENTS.md), [Desktop](profiles/desktop/AGENTS.md), [Sensor](profiles/sensor/AGENTS.md), [Unity](profiles/unity/AGENTS.md), [Web](profiles/web/AGENTS.md). Profil jest wskazówką implementacyjną, a nie certyfikatem urządzenia ani poleceniem instalacji pięciu SDK.
+
+## KISS i wersjonowanie
+
+Preferuj prostą obsługę, jedno polecenie podstawowej operacji, czytelne komunikaty i bezpieczne domyślne ustawienia. Nie dodawaj frameworków ani zależności bez mierzalnej potrzeby. Stosuj SemVer; testy odczytują bieżącą wersję z metadanych i sprawdzają zgodność, format lub zachowanie, zamiast wymagać konkretnego wydania. Izolowane negatywne fixture i przypięte zależności reprodukcyjne są dopuszczalne.
