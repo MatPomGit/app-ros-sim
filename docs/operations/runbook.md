@@ -33,3 +33,5 @@ Usuń wyłącznie swój zatrzymany kontener i jego sieć dopiero po potwierdzeni
 Zatrzymaj aktywne sesje; zachowaj build/experiments poza repozytorium, jeżeli aktualizujesz lub przenosisz katalog. Używaj zweryfikowanego SHA i ponownie uruchom doctor. Powrót: wybierz poprzedni zweryfikowany commit w osobnym katalogu, zbuduj obraz i powtórz test instalacyjny. APT nie jest w pełni zamrożone, więc ponowne zbudowanie nie gwarantuje identycznego digestu. Brak publicznego instalatora, wydania i gwarancji kompatybilności fizycznych robotów.
 
 [Instalacja](../installation.md) | [Bezpieczeństwo](../../SECURITY.md) | [Wydania](../releases.md)
+
+Start: `python run.py gui` (panel), `python run.py doctor` (diagnostyka). Launcher tworzy lokalne `.venv`; istniejący kontener instaluje ROS 2/Gazebo bez zmiany hosta.
