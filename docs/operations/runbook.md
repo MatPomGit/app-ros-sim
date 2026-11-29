@@ -35,3 +35,6 @@ Zatrzymaj aktywne sesje; zachowaj build/experiments poza repozytorium, jeżeli a
 [Instalacja](../installation.md) | [Bezpieczeństwo](../../SECURITY.md) | [Wydania](../releases.md)
 
 Start: `python run.py gui` (panel), `python run.py doctor` (diagnostyka). Launcher tworzy lokalne `.venv`; istniejący kontener instaluje ROS 2/Gazebo bez zmiany hosta.
+
+
+Linux: uruchom `run.sh` dwuklikiem (jeśli menedżer plików wykonuje skrypty) albo `./run.sh` w terminalu. Skrypt jest wykonywalny i domyślnie otwiera GUI; argumenty CLI są przekazywane do `run.py`. Jeśli menedżer otwiera tekst, wybierz Uruchom lub uruchom w terminalu.

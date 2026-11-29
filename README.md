@@ -48,3 +48,6 @@ Szczegóły w [instalacji](docs/installation.md). Dodaj `--gui` dla okna Gazebo.
 Kod własny: [Apache-2.0](LICENSE). ROS 2, Gazebo, modele i zależności obrazu zachowują własne licencje. Dystrybucja kompletnego obrazu wymaga osobnego audytu.
 
 Launcher tworzy `.venv` dla lokalnego panelu i CLI; aplikacja nie ma zależności Python runtime. ROS 2/Gazebo pobierane są przez istniejący mechanizm budowy obrazu. Docker lub Podman pozostają wymaganiami systemowymi.
+
+
+Linux: uruchom `run.sh` dwuklikiem (jeśli menedżer plików wykonuje skrypty) albo `./run.sh` w terminalu. Skrypt jest wykonywalny i domyślnie otwiera GUI; argumenty CLI są przekazywane do `run.py`. Jeśli menedżer otwiera tekst, wybierz Uruchom lub uruchom w terminalu.

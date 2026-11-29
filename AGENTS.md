@@ -83,3 +83,5 @@ Preferuj prostą obsługę, jedno polecenie podstawowej operacji, czytelne komun
 Jeśli GUI jest potrzebne, twórz prosty, surowy interfejs: standardowe kontrolki, neutralne kolory, zwarty układ i czytelne statusy/logi. Okno desktopowe domyślnie ok. 760×530 px (wzorzec AutoCzat), skalowalne; bez wymuszonej maksymalizacji, ozdobników i nadmiaru paneli. Dopasuj rozmiar do zadania, DPI i dostępności; nie blokuj uzasadnionych wyjątków.
 
 Python: `python run.py` tworzy lokalne `.venv`, instaluje przypięte zależności runtime przy pierwszym uruchomieniu i zmianie manifestu. Bez globalnego pip i sudo; ROS/Gazebo pozostają w izolowanym kontenerze.
+
+Dostarcz wykonywalny `run.sh` do dwukliku; deleguje do launchera `.venv` i domyślnie otwiera GUI.
