@@ -85,3 +85,5 @@ Jeśli GUI jest potrzebne, twórz prosty, surowy interfejs: standardowe kontrolk
 Python: `python run.py` tworzy lokalne `.venv`, instaluje przypięte zależności runtime przy pierwszym uruchomieniu i zmianie manifestu. Bez globalnego pip i sudo; ROS/Gazebo pozostają w izolowanym kontenerze.
 
 Dostarcz wykonywalny `run.sh` do dwukliku; deleguje do launchera `.venv` i domyślnie otwiera GUI.
+
+Storage: stosuj [politykę przechowywania danych](.github/ACTIONS_POLICY.md), domyślnie bez uploadu/cache, maks. 5 nowych plików na PR bez zgody.
